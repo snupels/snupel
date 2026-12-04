@@ -17,6 +17,7 @@ import { isExcludedSportActivity, sportsImage } from "@/lib/sportsImage";
 import { AppIcon, type AppIconName } from "./AppIcon";
 import { CoursePreferences } from "./CoursePreferences";
 import heroImage from "@/imports/LandingPage/a0d5da596bc83d9effc7a18d6702727ac6b06d43.png";
+import { EventPhoto, eventPhotoAttribution, type EventPhotoAttribution } from "./EventPhoto";
 
 export type PortalPageKey = "sports" | "courses" | "missions" | "events" | "mypage";
 
@@ -38,7 +39,7 @@ type PageConfig = {
   sectionDescription: string;
 };
 
-type PortalCard = { image: string | StaticImageData | null; tag: string; secondaryTag?: string; facilityTag?: string; title: string; description: string; searchText?: string; meta: string; icon: AppIconName; href?: string; mapHref?: string; order?: number; hidden?: boolean; latitude?: number | null; longitude?: number | null; sigun?: string | null; kakaoPlaceId?: string | null };
+type PortalCard = { image: string | StaticImageData | null; photoAttribution?: EventPhotoAttribution | null; tag: string; secondaryTag?: string; facilityTag?: string; title: string; description: string; searchText?: string; meta: string; icon: AppIconName; href?: string; mapHref?: string; order?: number; hidden?: boolean; latitude?: number | null; longitude?: number | null; sigun?: string | null; kakaoPlaceId?: string | null };
 
 type CoursePlan = {
   title: string;
@@ -212,6 +213,7 @@ async function loadCards(page: PortalPageKey, dataPage = 1): Promise<PortalCard[
     const events = await api.events.list({ page: 1, size: 100 });
     return upcomingEvents(events).map((activity) => ({
       image: activity.representativeImageUrl,
+      photoAttribution: eventPhotoAttribution(activity.metadata),
       tag: eventCategory(activity),
       secondaryTag: eventSchedule(activity).label,
       title: activity.placeName ?? activity.sportName ?? `행사 #${activity.id}`,
@@ -597,18 +599,22 @@ function PortalPageContent({ page }: { page: PortalPageKey }) {
           </section>}
           <div className={`mt-8 grid gap-5 sm:grid-cols-2 ${page === "courses" ? "lg:grid-cols-5" : "lg:grid-cols-4"}`}>
             {cards.map((card, index) => {
-              const content = <article className="group flex h-full flex-col overflow-hidden rounded-2xl border border-[#e0e7e2] bg-white shadow-sm transition group-hover:-translate-y-1 group-hover:shadow-xl">
-                <div className="relative aspect-[4/2.5] overflow-hidden">
-                  {card.image ? <Image src={card.image} alt={`${card.title} 대표 이미지`} fill sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw" className="object-cover transition duration-300 group-hover:scale-105" /> : <div aria-hidden="true" className="absolute inset-0 grid place-items-center bg-gradient-to-br from-[#e8f3ec] to-[#c2ddcc] text-[#3c7455]"><AppIcon name="calendar" className="size-10" /></div>}
-                  <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
-                    {card.order && <span className="flex size-7 items-center justify-center rounded-full bg-[#008f45] text-xs font-bold text-white" aria-label={`${card.order}번째 장소`}>{card.order}</span>}
-                    <span className="rounded-lg bg-white/95 px-2.5 py-1 text-xs font-semibold text-[#344054]">{card.tag}</span>
-                    {card.secondaryTag && <span className="rounded-lg bg-[#173a2d]/95 px-2.5 py-1 text-xs font-semibold text-white">{card.secondaryTag}</span>}
-                  </div>
-                </div>
+              const photo = typeof card.image === "string" && card.photoAttribution
+                ? { src: card.image, attribution: card.photoAttribution } : null;
+              const sizes = "(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw";
+              const tags = <>
+                {card.order && <span className="flex size-7 items-center justify-center rounded-full bg-[#008f45] text-xs font-bold text-white" aria-label={`${card.order}번째 장소`}>{card.order}</span>}
+                <span className={`rounded-lg px-2.5 py-1 text-xs font-semibold text-[#344054] ${photo ? "bg-[#edf2ee]" : "bg-white/95"}`}>{card.tag}</span>
+                {card.secondaryTag && <span className="rounded-lg bg-[#173a2d]/95 px-2.5 py-1 text-xs font-semibold text-white">{card.secondaryTag}</span>}
+              </>;
+              const content = <article className="group flex h-full flex-col overflow-hidden rounded-2xl border border-[#e0e7e2] bg-white shadow-sm transition group-hover:-translate-y-1 group-hover:shadow-xl focus-within:ring-2 focus-within:ring-[#008f45]">
+                {photo ? <EventPhoto {...photo} title={card.title} sizes={sizes} frameClassName="aspect-[4/2.5]" /> : <div className="relative aspect-[4/2.5] overflow-hidden">
+                  {card.image ? <Image src={card.image} alt={`${card.title} 대표 이미지`} fill sizes={sizes} className="object-cover transition duration-300 group-hover:scale-105" /> : <div aria-hidden="true" className="absolute inset-0 grid place-items-center bg-gradient-to-br from-[#e8f3ec] to-[#c2ddcc] text-[#3c7455]"><AppIcon name="calendar" className="size-10" /></div>}
+                  <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">{tags}</div>
+                </div>}
                 <div className="flex flex-1 flex-col p-5">
-                  <span className="flex size-9 items-center justify-center rounded-xl bg-[#e8f3ec] text-[#008f45]"><AppIcon name={card.icon} className="size-4" /></span>
-                  <h3 className="mt-4 font-bold">{card.title}</h3>
+                  {photo ? <div className="flex flex-wrap gap-1.5">{tags}</div> : <span className="flex size-9 items-center justify-center rounded-xl bg-[#e8f3ec] text-[#008f45]"><AppIcon name={card.icon} className="size-4" /></span>}
+                  <h3 className="mt-4 font-bold">{photo && card.href ? <Link href={card.href} className="rounded hover:text-[#008f45] hover:underline focus-visible:outline-2 focus-visible:outline-[#008f45]">{card.title}</Link> : card.title}</h3>
                   {card.facilityTag && <p className="mt-2 flex items-center gap-1.5 text-xs font-bold text-[#8a6800]"><AppIcon name="clipboard" />{card.facilityTag}</p>}
                   {card.description && <p className={`mt-2 min-h-10 text-sm leading-5 text-[#6f7a87]${page === "events" ? " line-clamp-3" : ""}`}>{card.description}</p>}
                   <p className="mt-4 flex items-center gap-1.5 text-xs font-semibold text-[#008f45]"><AppIcon name="mapPin" />{card.meta}</p>
@@ -616,7 +622,7 @@ function PortalPageContent({ page }: { page: PortalPageKey }) {
                 </div>
               </article>;
               const leg = page === "courses" ? coursePlan?.legs[index - 1] : undefined;
-              return <div key={`${card.title}-${index}`} className="flex flex-col gap-3">{leg && <div className="flex items-center justify-center gap-2 rounded-xl border border-dashed border-[#b9d5c3] bg-[#e8f3ec] px-3 py-2 text-xs font-semibold text-[#405149]"><AppIcon name="map" className="size-4 text-[#008f45]" />추정 거리 약 {leg.distanceKm.toFixed(1)}km · 예상 이동 약 {leg.travelMinutes}분</div>}{card.mapHref ? <div className="group">{content}</div> : card.href ? <Link href={card.href} className="group block cursor-pointer rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#008f45]">{content}</Link> : <div>{content}</div>}</div>;
+              return <div key={`${card.title}-${index}`} className="flex flex-col gap-3">{leg && <div className="flex items-center justify-center gap-2 rounded-xl border border-dashed border-[#b9d5c3] bg-[#e8f3ec] px-3 py-2 text-xs font-semibold text-[#405149]"><AppIcon name="map" className="size-4 text-[#008f45]" />추정 거리 약 {leg.distanceKm.toFixed(1)}km · 예상 이동 약 {leg.travelMinutes}분</div>}{card.mapHref || photo ? <div className="group h-full">{content}</div> : card.href ? <Link href={card.href} className="group block cursor-pointer rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#008f45]">{content}</Link> : <div>{content}</div>}</div>;
             })}
           </div>
           {page === "sports" && remoteCards !== null && (
