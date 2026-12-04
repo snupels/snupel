@@ -6,6 +6,8 @@ import { z } from "zod";
 import type { ActivityResponse } from "@/lib/api/dto";
 import { AppIcon } from "./AppIcon";
 
+export const EVENT_PHOTO_CREDIT_ID = "event-photo-credit";
+
 const httpsUrl = z.url({ protocol: /^https$/ });
 const attributionSchema = z.object({
   credit: z.string().trim().min(1),
@@ -22,7 +24,7 @@ export function eventPhotoAttribution(metadata: ActivityResponse["metadata"]) {
   return result.success ? result.data : null;
 }
 
-export function EventPhoto({ src, title, attribution, sizes, className, frameClassName, caption, onError }: {
+export function EventPhoto({ src, title, attribution, sizes, className, frameClassName, caption, creditId, showAttribution = true, onError }: {
   src: string;
   title: string;
   attribution: EventPhotoAttribution;
@@ -30,6 +32,8 @@ export function EventPhoto({ src, title, attribution, sizes, className, frameCla
   className?: string;
   frameClassName: string;
   caption?: string | null;
+  creditId?: string;
+  showAttribution?: boolean;
   onError?: () => void;
 }) {
   const [failedSource, setFailedSource] = useState<string>();
@@ -42,7 +46,7 @@ export function EventPhoto({ src, title, attribution, sizes, className, frameCla
           : <Image src={src} alt={`${title} ${attribution.reference ? "참고 사진" : "행사 이미지"}`} fill sizes={sizes} unoptimized className="object-contain"
               onError={() => { setFailedSource(src); onError?.(); }} />}
       </div>
-      {!failed && <figcaption className="px-3 py-2 text-xs leading-5 text-[#40584a] [overflow-wrap:anywhere]">
+      {!failed && showAttribution && <figcaption id={creditId} className="scroll-mt-20 px-3 py-2 text-xs leading-5 text-[#40584a] [overflow-wrap:anywhere]">
         {caption && <span className="block text-[#526a5b]">{caption}</span>}
         <span>{attribution.reference ? "참고 사진" : "이미지"} 출처 </span>
         <a href={attribution.sourceUrl} target="_blank" rel="noopener noreferrer" className={linkClass}>{attribution.credit}</a>

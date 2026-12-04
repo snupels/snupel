@@ -8,7 +8,7 @@ import { api } from "@/lib/api/service";
 import type { ActivityResponse } from "@/lib/api/dto";
 import { AppIcon } from "./AppIcon";
 import { SaveActivityButton } from "./SaveActivityButton";
-import { EventPhoto, eventPhotoAttribution } from "./EventPhoto";
+import { EVENT_PHOTO_CREDIT_ID, EventPhoto, eventPhotoAttribution } from "./EventPhoto";
 import { eventCategory, eventParticipation, eventPeriod, eventSchedule } from "@/lib/eventParticipation";
 import { googleCalendarHref } from "@/lib/eventCalendar";
 
@@ -54,6 +54,12 @@ function EventDetailContent({ eventId }: { eventId: number }) {
       cancelled = true;
     };
   }, [eventId, invalidEventId]);
+
+  useEffect(() => {
+    if (event && window.location.hash === `#${EVENT_PHOTO_CREDIT_ID}`) {
+      document.getElementById(EVENT_PHOTO_CREDIT_ID)?.scrollIntoView();
+    }
+  }, [event]);
 
   useEffect(() => {
     if (!posterOpen) return;
@@ -104,7 +110,7 @@ function EventDetailContent({ eventId }: { eventId: number }) {
         <article className="mt-6 overflow-hidden rounded-[28px] border border-[#dce6df] bg-white shadow-[0_18px_55px_rgba(23,58,45,0.12)]">
           {posterImage && photoAttribution ? <>
             <div className="flex flex-wrap items-end justify-between gap-4 bg-[#173a2d] p-7 text-white sm:p-10"><div>{heading}</div>{zoomButton}</div>
-            <EventPhoto src={posterImage} title={title} attribution={photoAttribution} caption={imageCaption} sizes="(max-width: 1100px) 100vw, 1100px" frameClassName="h-[clamp(240px,52vw,560px)]" onError={() => setPosterFailed(true)} />
+            <EventPhoto src={posterImage} title={title} attribution={photoAttribution} caption={imageCaption} creditId={EVENT_PHOTO_CREDIT_ID} sizes="(max-width: 1100px) 100vw, 1100px" frameClassName="h-[clamp(240px,52vw,560px)]" onError={() => setPosterFailed(true)} />
           </> : <div className="relative aspect-[16/8] min-h-[320px] overflow-hidden bg-[#102019]">
             {posterImage ? <>
               <Image src={posterImage} alt="" fill sizes="(max-width: 1100px) 100vw, 1100px" className="scale-110 object-cover opacity-30 blur-xl" />

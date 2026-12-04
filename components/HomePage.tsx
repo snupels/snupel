@@ -10,7 +10,7 @@ import { SERVICE_INFO } from "@/lib/serviceInfo";
 import { ApiError } from "@/lib/api/repository";
 import { passportLevelLabel, resolvePassportLevel } from "@/lib/passportLevel";
 import { AppIcon, type AppIconName } from "./AppIcon";
-import { EventPhoto, eventPhotoAttribution } from "./EventPhoto";
+import { EVENT_PHOTO_CREDIT_ID, EventPhoto, eventPhotoAttribution } from "./EventPhoto";
 import heroImage from "@/imports/LandingPage/a0d5da596bc83d9effc7a18d6702727ac6b06d43.png";
 
 const categories: Array<{ image?: string; icon?: AppIconName; title: string; description: string; filter: string; color: string; tint: string }> = [
@@ -77,14 +77,21 @@ export default function HomePage() {
   const featured = featuredEvents[heroIndex];
   const featuredImage = featured?.representativeImageUrl;
   const featuredAttribution = eventPhotoAttribution(featured?.metadata);
-  const heroBackground = featuredImage && !featuredAttribution && featuredImage !== failedHeroImage ? featuredImage : heroImage;
+  const eventBackground = featuredImage && featuredImage !== failedHeroImage ? featuredImage : null;
+  const heroBackground = eventBackground ?? heroImage;
+  const cropAllowed = !featuredAttribution
+    || featuredAttribution.licenseUrl === "https://www.kogl.or.kr/info/licenseType1.do"
+    || /^https:\/\/creativecommons\.org\/(?:licenses\/by(?:-sa)?\/|publicdomain\/)/.test(featuredAttribution.licenseUrl);
+  const fullBackground = Boolean(eventBackground && (
+    featured?.metadata?.imageType === "poster" || !cropAllowed
+  ));
   const eventCards = events.slice(0, 4);
   const hero = featured ? {
     tag: `${eventCategory(featured)} · ${eventSchedule(featured).label}`,
     title: featured.placeName ?? `강원 행사 #${featured.id}`,
     description: featured.summary || featured.address || "행사 일정과 장소를 확인하세요.",
     href: `/events/detail/?id=${featured.id}`,
-    actionLabel: "행사 자세히 보기",
+    actionLabel: eventBackground && featuredAttribution ? "행사·사진 정보 보기" : "행사 자세히 보기",
   } : evergreenHero;
   const weatherRegion = gangwonWeatherRegions[weatherRegionIndex];
   const showPreviousHero = () => setHeroIndex((current) => (current - 1 + featuredCount) % featuredCount);
@@ -200,9 +207,11 @@ export default function HomePage() {
   return (
     <div className="bg-[#f3f7f4] text-[#172033]">
       <section className="bg-gradient-to-b from-[#e8f0eb] via-[#f3f7f4] to-[#f3f7f4] px-4 pb-14 pt-8 sm:px-6 lg:px-8">
-        <div data-testid="home-hero" className="relative mx-auto min-h-[500px] max-w-[1280px] overflow-hidden rounded-[28px] bg-[#244839] shadow-[0_20px_60px_rgba(21,55,40,0.18)]">
-          <Image key={featured?.id ?? "evergreen"} src={heroBackground} alt="" fill preload={!featured} sizes="(max-width: 1280px) 100vw, 1280px" className="object-cover" onError={() => { if (typeof heroBackground === "string") setFailedHeroImage(heroBackground); }} />
-          <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(10,35,27,0.84)_0%,rgba(10,35,27,0.68)_48%,rgba(10,35,27,0.58)_100%)]" />
+        <div data-testid="home-hero" className="relative mx-auto min-h-[500px] max-w-[1280px] overflow-hidden rounded-[28px] bg-[#244839] shadow-[0_20px_60px_rgba(21,55,40,0.18)] data-[full-photo=true]:pt-[var(--hero-photo-height)] [--hero-photo-height:clamp(13rem,44vw,21rem)]" data-full-photo={fullBackground}>
+          <div data-testid="home-hero-background" aria-hidden="true" className={`pointer-events-none absolute inset-x-0 top-0 ${fullBackground ? "h-[var(--hero-photo-height)] bg-[#18362a]" : "bottom-0"}`}>
+            <Image key={featured?.id ?? "evergreen"} src={heroBackground} alt="" fill preload={!featured} unoptimized sizes="(max-width: 1280px) 100vw, 1280px" className={fullBackground ? "object-contain" : "object-cover object-[center_38%]"} onError={() => { if (eventBackground) setFailedHeroImage(eventBackground); }} />
+            {!fullBackground && <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(10,35,27,0.84)_0%,rgba(10,35,27,0.65)_76%,rgba(10,35,27,0.40)_100%)]" />}
+          </div>
           <div className="relative z-10 grid min-h-[500px] items-center gap-8 p-6 sm:p-10 lg:grid-cols-[190px_minmax(0,1fr)_220px] lg:p-12">
             <aside data-testid="home-weather" className="order-2 rounded-2xl border border-white/60 bg-white/95 p-5 shadow-xl backdrop-blur lg:order-1">
               <div className="flex items-center justify-between gap-2">
@@ -227,7 +236,6 @@ export default function HomePage() {
               <div data-testid="home-hero-heading" className="mt-3 flex h-28 items-center gap-3 sm:h-24 sm:gap-4">
                 <h1 className="min-w-0 flex-1 text-[26px] font-bold leading-[1.2] tracking-[-0.04em] sm:text-[32px] xl:text-[40px]">{hero.title}</h1>
               </div>
-              {featuredImage && featuredAttribution && <EventPhoto src={featuredImage} title={hero.title} attribution={featuredAttribution} sizes="(max-width: 640px) 90vw, 400px" className="mb-4 max-w-[400px] overflow-hidden rounded-xl bg-white" frameClassName="aspect-video" />}
               <p className="mt-3 min-h-24 max-w-xl line-clamp-4 text-sm leading-6 text-white/90 sm:min-h-18 sm:line-clamp-3 sm:text-base">{hero.description}</p>
               {featured && <div className="mt-6 space-y-2 text-sm text-white/90">
                 <p className="flex items-center gap-2"><AppIcon name="calendar" className="size-4" />{eventPeriod(featured)}</p>
@@ -312,17 +320,20 @@ export default function HomePage() {
           <div className="mt-7 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {eventCards.map((event) => {
               const title = event.placeName ?? `강원 행사 #${event.id}`;
+              const eventHref = `/events/detail/?id=${event.id}`;
               const image = event.representativeImageUrl;
               const photoAttribution = image ? eventPhotoAttribution(event.metadata) : null;
               const sizes = "(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw";
               return <article key={event.id} className="group h-full overflow-hidden rounded-2xl border border-[#e0e7e2] bg-white shadow-sm transition hover:shadow-lg focus-within:ring-2 focus-within:ring-[#008f45]">
-                  {photoAttribution && image ? <EventPhoto src={image} title={title} attribution={photoAttribution} sizes={sizes} frameClassName="aspect-[4/2.35]" /> : <div className="relative aspect-[4/2.35] overflow-hidden bg-[#e6eee9]">
+                  {photoAttribution && image ? <Link href={`${eventHref}#${EVENT_PHOTO_CREDIT_ID}`} aria-label={`${title} 사진 출처 보기`} title="사진 출처 보기" className="block focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#008f45]">
+                    <EventPhoto src={image} title={title} attribution={photoAttribution} showAttribution={false} sizes={sizes} frameClassName="aspect-[4/2.35]" />
+                  </Link> : <div className="relative aspect-[4/2.35] overflow-hidden bg-[#e6eee9]">
                     {image ? <Image src={image} alt="" fill sizes={sizes} className="object-cover transition duration-300 group-hover:scale-105" /> : <AppIcon name="calendar" className="absolute inset-0 m-auto size-10 text-[#788f80]" />}
                     <span className="absolute left-3 top-3 rounded-md bg-white/95 px-2 py-1 text-xs font-semibold">{eventCategory(event)}</span>
                   </div>}
                   <div className="p-4">
                     {photoAttribution && <p className="mb-1 text-xs font-semibold text-[#526a5b]">{eventCategory(event)}</p>}
-                    <h3 className="font-bold"><Link href={`/events/detail/?id=${event.id}`} className="rounded hover:text-[#008f45] hover:underline focus-visible:outline-2 focus-visible:outline-[#008f45]">{title}</Link></h3>
+                    <h3 className="font-bold"><Link href={eventHref} className="rounded hover:text-[#008f45] hover:underline focus-visible:outline-2 focus-visible:outline-[#008f45]">{title}</Link></h3>
                     <p className="mt-2 flex items-center gap-1.5 text-xs text-[#6d7884]"><AppIcon name="calendar" />{eventPeriod(event)}</p>
                     <p className="mt-2 flex items-center gap-1.5 text-xs font-medium text-[#008f45]"><AppIcon name={event.hasMission ? "award" : "mapPin"} />{event.hasMission ? "패스포트 미션 참여 가능" : event.sigun ?? event.region ?? "강원특별자치도"}</p>
                   </div>
