@@ -105,7 +105,7 @@ import {
   type UploadUrlRequest,
   type WeatherQuery,
 } from "./dto";
-import { apiUrl, request, requestUrl } from "./repository";
+import { ApiError, apiUrl, request, requestUrl } from "./repository";
 import { accountSessionUser } from "../accountAddress";
 
 const TOKEN_KEY = "sportspassport-access-token";
@@ -119,6 +119,42 @@ function token() {
 
 function withToken<T>(path: string, schema: z.ZodType<T>, method?: "GET" | "POST" | "PATCH" | "DELETE", body?: unknown) {
   return request(path, { method, body, token: token(), schema });
+}
+
+const unexpectedUploadLengthSchema = z.object({
+  detail: z.tuple([z.object({
+    type: z.literal("extra_forbidden"),
+    loc: z.tuple([z.literal("body"), z.literal("contentLength")]),
+  })]),
+});
+
+async function requestUploadUrl<T extends { method: "POST" | "PUT" }>(
+  path: string,
+  schema: z.ZodType<T>,
+  body: ProfileUploadRequest | UploadUrlRequest,
+  validationCode: "invalid_request" | "bad_request",
+) {
+  const sessionToken = token();
+  const send = (payload: object) => request(path, { method: "POST", body: payload, token: sessionToken, schema });
+
+  try {
+    return await send(body);
+  } catch (error) {
+    const { contentLength, ...legacyBody } = body;
+    if (!(error instanceof ApiError) || contentLength === undefined || sessionToken !== token()) throw error;
+
+    // Older production versions return a generic validation error for unknown body fields.
+    const maskedValidationError = error.status === 400 && z.strictObject({
+      error: z.literal(validationCode),
+      message: z.literal("Invalid request body."),
+    }).safeParse(error.body).success;
+    const unexpectedUploadLength = error.status === 422 && unexpectedUploadLengthSchema.safeParse(error.body).success;
+    if (!maskedValidationError && !unexpectedUploadLength) throw error;
+
+    const legacyUpload = await send(legacyBody).catch(() => null);
+    if (legacyUpload?.method === "POST") return legacyUpload;
+    throw error;
+  }
 }
 
 function resource<TCreate, TPatch, TResponse>(
@@ -263,11 +299,11 @@ export const api = {
     rewardClaimCreateSchema.parse(input),
   ),
   updateProfile: (input: ProfileUpdate) => privateProfileRequest("PATCH", profileUpdateSchema.parse(input)),
-  createProfileUploadUrl: (input: ProfileUploadRequest) => withToken(
+  createProfileUploadUrl: (input: ProfileUploadRequest) => requestUploadUrl(
     "/auth/profile-photo/upload-url",
     profileUploadResponseSchema,
-    "POST",
     profileUploadRequestSchema.parse(input),
+    "invalid_request",
   ),
   accountReminder: (email: string) => request("/auth/account-reminder", {
     method: "POST",
@@ -343,7 +379,12 @@ export const api = {
     deleteFeed: (id: number) => withToken(`/stamp-submissions/${itemIdSchema.parse(id)}/feed`, z.void(), "DELETE"),
     list: (page = 1, size = 20) => withToken(`/stamp-submissions${pageQuery(page, size)}`, z.array(stampSubmissionResponseSchema)),
     create: (input: StampSubmissionCreate) => withToken("/stamp-submissions", stampSubmissionResponseSchema, "POST", stampSubmissionCreateSchema.parse(input)),
-    createUploadUrl: (input: UploadUrlRequest) => withToken("/stamp-submissions/upload-url", uploadUrlResponseSchema, "POST", uploadUrlRequestSchema.parse(input)),
+    createUploadUrl: (input: UploadUrlRequest) => requestUploadUrl(
+      "/stamp-submissions/upload-url",
+      uploadUrlResponseSchema,
+      uploadUrlRequestSchema.parse(input),
+      "bad_request",
+    ),
     updateFeedVisibility: (id: number, input: FeedVisibilityUpdate) => withToken(
       `/stamp-submissions/${itemIdSchema.parse(id)}/feed`,
       stampSubmissionResponseSchema,

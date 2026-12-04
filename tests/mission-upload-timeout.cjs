@@ -14,6 +14,14 @@ test('mission upload timeout unlocks retry and never submits incomplete evidence
   const refs = [];
   let index = 0, refIndex = 0, uploads = 0, submissions = 0;
   const exports = {};
+  const upload = {};
+  const uploadSource = fs.readFileSync('lib/api/upload.ts', 'utf8');
+  vm.runInNewContext(ts.transpileModule(uploadSource, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText, {
+    exports: upload,
+    FormData: class { append() {} },
+    AbortSignal: { timeout(ms) { assert.equal(ms, 120_000); return { timeout: ms }; } },
+    fetch: async (_, options) => { assert.equal(options.method, 'POST'); assert.equal(options.signal?.timeout, 120_000); uploads++; throw new Error('Upload timeout'); },
+  });
   const source = fs.readFileSync('components/MissionDetailPage.tsx', 'utf8') + '\nexport { MissionDetailContent };';
   vm.runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX } }).outputText, {
     exports,
@@ -27,6 +35,7 @@ test('mission upload timeout unlocks retry and never submits incomplete evidence
         createUploadUrl: async () => ({ uploadUrl: 'https://upload.invalid/', fields: {}, objectKey: 'test' }),
         create: async () => { submissions++; },
       } } };
+      if (name === '@/lib/api/upload') return upload;
       if (name === '@/lib/api/repository') return { ApiError: class extends Error {} };
       if (name === '@/lib/missionPhoto') return { missionPhotosError: () => null, MAX_MISSION_PHOTOS: 5 };
       if (name === '@/lib/missionCatalog') return { missionPresentation: () => ({ category: '수상', steps: [] }) };
@@ -34,9 +43,6 @@ test('mission upload timeout unlocks retry and never submits incomplete evidence
       return {};
     },
     URL: { createObjectURL: () => 'blob:test' },
-    FormData: class { append() {} },
-    AbortSignal: { timeout(ms) { assert.equal(ms, 120_000); return { timeout: ms }; } },
-    fetch: async (_, options) => { assert.equal(options.signal?.timeout, 120_000); uploads++; throw new Error('Upload timeout'); },
   });
   const render = () => { index = 0; refIndex = 0; return exports.MissionDetailContent({ courseId: 1 }); };
   for (let attempt = 1; attempt <= 2; attempt++) {

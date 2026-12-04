@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { AppIcon } from "./AppIcon";
 import { api } from "@/lib/api/service";
+import { uploadSignedFile } from "@/lib/api/upload";
 import { missionPresentation } from "@/lib/missionCatalog";
 import { missionPhotosError, MAX_MISSION_PHOTOS } from "@/lib/missionPhoto";
 import { sportsImage } from "@/lib/sportsImage";
@@ -99,16 +100,14 @@ function MissionDetailContent({ courseId }: { courseId: number }) {
       for (const photo of photos) {
         if (version !== authVersion.current) return;
         const upload = await api.stampSubmissions.createUploadUrl({
-        stamp_id: stop.stampId,
-        content_type: photo.type,
-      });
-      if (version !== authVersion.current) return;
-      const form = new FormData();
-      Object.entries(upload.fields).forEach(([key, value]) => form.append(key, value));
-      form.append("file", photo);
-      const uploaded = await fetch(upload.uploadUrl, { method: "POST", body: form, signal: AbortSignal.timeout(120_000) });
-      if (!uploaded.ok) throw new Error("upload_failed");
-      keys.push(upload.objectKey);
+          stamp_id: stop.stampId,
+          content_type: photo.type,
+          contentLength: photo.size,
+        });
+        if (version !== authVersion.current) return;
+        const uploaded = await uploadSignedFile(upload, photo);
+        if (!uploaded.ok) throw new Error("upload_failed");
+        keys.push(upload.objectKey);
       }
       if (version !== authVersion.current) return;
       await api.stampSubmissions.create({
