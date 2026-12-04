@@ -607,14 +607,14 @@ function PortalPageContent({ page }: { page: PortalPageKey }) {
                 <span className={`rounded-lg px-2.5 py-1 text-xs font-semibold text-[#344054] ${photo ? "bg-[#edf2ee]" : "bg-white/95"}`}>{card.tag}</span>
                 {card.secondaryTag && <span className="rounded-lg bg-[#173a2d]/95 px-2.5 py-1 text-xs font-semibold text-white">{card.secondaryTag}</span>}
               </>;
-              const content = <article className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-[#e0e7e2] bg-white shadow-sm transition group-hover:-translate-y-1 group-hover:shadow-xl focus-within:ring-2 focus-within:ring-[#008f45]">
+              const content = <article className="group flex h-full flex-col overflow-hidden rounded-2xl border border-[#e0e7e2] bg-white shadow-sm transition group-hover:-translate-y-1 group-hover:shadow-xl focus-within:ring-2 focus-within:ring-[#008f45]">
                 {photo ? <EventPhoto {...photo} title={card.title} sizes={sizes} frameClassName="aspect-[4/2.5]" /> : <div className="relative aspect-[4/2.5] overflow-hidden">
                   {card.image ? <Image src={card.image} alt={`${card.title} 대표 이미지`} fill sizes={sizes} className="object-cover transition duration-300 group-hover:scale-105" /> : <div aria-hidden="true" className="absolute inset-0 grid place-items-center bg-gradient-to-br from-[#e8f3ec] to-[#c2ddcc] text-[#3c7455]"><AppIcon name="calendar" className="size-10" /></div>}
                   <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">{tags}</div>
                 </div>}
                 <div className="flex flex-1 flex-col p-5">
                   {photo ? <div className="flex flex-wrap gap-1.5">{tags}</div> : <span className="flex size-9 items-center justify-center rounded-xl bg-[#e8f3ec] text-[#008f45]"><AppIcon name={card.icon} className="size-4" /></span>}
-                  <h3 className="mt-4 font-bold">{photo && card.href ? <Link href={card.href} className="before:absolute before:inset-0 before:content-['']">{card.title}</Link> : card.title}</h3>
+                  <h3 className="mt-4 font-bold">{photo && card.href ? <Link href={card.href} className="rounded hover:text-[#008f45] hover:underline focus-visible:outline-2 focus-visible:outline-[#008f45]">{card.title}</Link> : card.title}</h3>
                   {card.facilityTag && <p className="mt-2 flex items-center gap-1.5 text-xs font-bold text-[#8a6800]"><AppIcon name="clipboard" />{card.facilityTag}</p>}
                   {card.description && <p className={`mt-2 min-h-10 text-sm leading-5 text-[#6f7a87]${page === "events" ? " line-clamp-3" : ""}`}>{card.description}</p>}
                   <p className="mt-4 flex items-center gap-1.5 text-xs font-semibold text-[#008f45]"><AppIcon name="mapPin" />{card.meta}</p>

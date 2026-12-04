@@ -315,14 +315,14 @@ export default function HomePage() {
               const image = event.representativeImageUrl;
               const photoAttribution = image ? eventPhotoAttribution(event.metadata) : null;
               const sizes = "(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw";
-              return <article key={event.id} className="group relative h-full overflow-hidden rounded-2xl border border-[#e0e7e2] bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-lg focus-within:ring-2 focus-within:ring-[#008f45]">
+              return <article key={event.id} className="group h-full overflow-hidden rounded-2xl border border-[#e0e7e2] bg-white shadow-sm transition hover:shadow-lg focus-within:ring-2 focus-within:ring-[#008f45]">
                   {photoAttribution && image ? <EventPhoto src={image} title={title} attribution={photoAttribution} sizes={sizes} frameClassName="aspect-[4/2.35]" /> : <div className="relative aspect-[4/2.35] overflow-hidden bg-[#e6eee9]">
                     {image ? <Image src={image} alt="" fill sizes={sizes} className="object-cover transition duration-300 group-hover:scale-105" /> : <AppIcon name="calendar" className="absolute inset-0 m-auto size-10 text-[#788f80]" />}
                     <span className="absolute left-3 top-3 rounded-md bg-white/95 px-2 py-1 text-xs font-semibold">{eventCategory(event)}</span>
                   </div>}
                   <div className="p-4">
                     {photoAttribution && <p className="mb-1 text-xs font-semibold text-[#526a5b]">{eventCategory(event)}</p>}
-                    <h3 className="font-bold"><Link href={`/events/detail/?id=${event.id}`} className="before:absolute before:inset-0 before:content-['']">{title}</Link></h3>
+                    <h3 className="font-bold"><Link href={`/events/detail/?id=${event.id}`} className="rounded hover:text-[#008f45] hover:underline focus-visible:outline-2 focus-visible:outline-[#008f45]">{title}</Link></h3>
                     <p className="mt-2 flex items-center gap-1.5 text-xs text-[#6d7884]"><AppIcon name="calendar" />{eventPeriod(event)}</p>
                     <p className="mt-2 flex items-center gap-1.5 text-xs font-medium text-[#008f45]"><AppIcon name={event.hasMission ? "award" : "mapPin"} />{event.hasMission ? "패스포트 미션 참여 가능" : event.sigun ?? event.region ?? "강원특별자치도"}</p>
                   </div>

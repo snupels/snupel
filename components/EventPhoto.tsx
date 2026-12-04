@@ -42,7 +42,7 @@ export function EventPhoto({ src, title, attribution, sizes, className, frameCla
           : <Image src={src} alt={`${title} ${attribution.reference ? "참고 사진" : "행사 이미지"}`} fill sizes={sizes} unoptimized className="object-contain"
               onError={() => { setFailedSource(src); onError?.(); }} />}
       </div>
-      {!failed && <figcaption className="relative z-10 px-3 py-2 text-xs leading-5 text-[#40584a] [overflow-wrap:anywhere]">
+      {!failed && <figcaption className="px-3 py-2 text-xs leading-5 text-[#40584a] [overflow-wrap:anywhere]">
         {caption && <span className="block text-[#526a5b]">{caption}</span>}
         <span>{attribution.reference ? "참고 사진" : "이미지"} 출처 </span>
         <a href={attribution.sourceUrl} target="_blank" rel="noopener noreferrer" className={linkClass}>{attribution.credit}</a>
