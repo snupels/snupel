@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api/service";
+import { uploadSignedFile } from "@/lib/api/upload";
 import { authErrorMessage, loginHref } from "@/lib/auth-flow";
 import { usernameSchema, type AuthUser, type AccountEmailInfo } from "@/lib/api/dto";
 import { AppIcon } from "./AppIcon";
@@ -89,12 +90,12 @@ export function AccountPage() {
     try {
       let profileImageKey: string | undefined;
       if (file) {
-        const upload = await api.createProfileUploadUrl({ contentType: file.type as "image/jpeg" | "image/png" | "image/webp" });
+        const upload = await api.createProfileUploadUrl({
+          contentType: file.type as "image/jpeg" | "image/png" | "image/webp",
+          contentLength: file.size,
+        });
         if (!isCurrent()) return;
-        const uploadBody = new FormData();
-        Object.entries(upload.fields).forEach(([key, value]) => uploadBody.append(key, value));
-        uploadBody.append("file", file);
-        const uploaded = await fetch(upload.uploadUrl, { method: "POST", body: uploadBody, signal: AbortSignal.timeout(120_000) });
+        const uploaded = await uploadSignedFile(upload, file);
         if (!isCurrent()) return;
         if (!uploaded.ok) throw new Error("upload failed");
         profileImageKey = upload.objectKey;

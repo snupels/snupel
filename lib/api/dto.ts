@@ -98,10 +98,15 @@ export const profileUpdateSchema = z.strictObject({
   agreeMarketingEmail: z.boolean().optional(),
   agreeMarketingSns: z.boolean().optional(),
 });
-export const profileUploadRequestSchema = z.strictObject({ contentType: z.enum(["image/jpeg", "image/png", "image/webp"]) });
+export const profileUploadRequestSchema = z.strictObject({
+  contentType: z.enum(["image/jpeg", "image/png", "image/webp"]),
+  contentLength: positiveInt.optional(),
+});
 export const profileUploadResponseSchema = z.strictObject({
   uploadUrl: z.url(),
+  method: z.enum(["POST", "PUT"]).default("POST"),
   fields: z.record(z.string(), z.string()),
+  headers: z.record(z.string(), z.string()).default({}),
   objectKey: z.string(),
   expiresIn: positiveInt,
 });
@@ -423,10 +428,13 @@ export const uploadUrlRequestSchema = z.strictObject({
   passport_id: positiveInt.optional(),
   stamp_id: positiveInt,
   content_type: z.string().min(1),
+  contentLength: positiveInt.optional(),
 });
 export const uploadUrlResponseSchema = z.strictObject({
   uploadUrl: z.string(),
+  method: z.enum(["POST", "PUT"]).default("POST"),
   fields: z.record(z.string(), z.string()),
+  headers: z.record(z.string(), z.string()).default({}),
   objectKey: z.string(),
   expiresIn: z.number().int(),
 });

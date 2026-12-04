@@ -53,7 +53,11 @@ function setup(component) {
     emailInfo: () => emailLoading.promise,
     updateProfile: (input) => { patches.push(input); return updating.promise; },
     completeOnboarding: async () => ({ user: { ...current, onboardingRequired: false } }),
-    createProfileUploadUrl: () => signing.promise,
+    createProfileUploadUrl: (input) => {
+      assert.equal(input.contentType, "image/png");
+      assert.equal(input.contentLength, 123);
+      return signing.promise;
+    },
   };
   class FormDataStub {
     constructor(values = {}) { this.values = values; }
@@ -63,12 +67,19 @@ function setup(component) {
   class FileReaderStub {
     readAsDataURL() { this.result = "data:image/png;base64,test"; this.onload?.(); }
   }
+  const upload = {};
+  transpile("lib/api/upload.ts", upload, {
+    FormData: FormDataStub,
+    AbortSignal: { timeout(ms) { assert.equal(ms, 120_000); return { timeout: ms }; } },
+    fetch: (_, options) => { assert.equal(options.signal?.timeout, 120_000); fetches++; return uploading.promise; },
+  });
   const pageExports = {};
   transpile(`components/${component}.tsx`, pageExports, {
     require(name) {
       if (name === "react") return hooks;
       if (name === "next/navigation") return { useRouter: () => router, useSearchParams: () => new URLSearchParams("next=/missions/") };
       if (name === "@/lib/api/service") return { api };
+      if (name === "@/lib/api/upload") return upload;
       if (name === "@/lib/api/dto") return dto;
       if (name === "@/lib/api/repository") return { ApiError: class ApiError extends Error {} };
       if (name === "@/lib/auth-flow") return flow;
@@ -78,8 +89,6 @@ function setup(component) {
     },
     window: { addEventListener: (_, fn) => listeners.add(fn), removeEventListener: (_, fn) => listeners.delete(fn) },
     FormData: FormDataStub, FileReader: FileReaderStub, URLSearchParams,
-    AbortSignal: { timeout(ms) { assert.equal(ms, 120_000); return { timeout: ms }; } },
-    fetch: (_, options) => { assert.equal(options.signal?.timeout, 120_000); fetches++; return uploading.promise; },
   });
   const render = () => { stateIndex = 0; refIndex = 0; return pageExports[component](); };
   render(); cleanup = effect();
