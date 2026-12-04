@@ -297,7 +297,7 @@ export const stampbookResponseSchema = z.strictObject({
   totalPages: z.number().int().nonnegative(),
   items: z.array(z.strictObject({
     catalogId: positiveInt,
-    stampId: positiveInt,
+    stampId: positiveInt.nullable(),
     regionKo: z.string(),
     regionEn: z.string(),
     sportKo: z.string(),
