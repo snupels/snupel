@@ -6,7 +6,7 @@ import Script from "next/script";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { sportsSearchText, matchesSportsKeyword } from "@/lib/sportsSearch";
-import { compareEvents, eventParticipation } from "@/lib/eventParticipation";
+import { eventCategory, eventParticipation, eventPeriod, eventSchedule, upcomingEvents } from "@/lib/eventParticipation";
 import { api } from "@/lib/api/service";
 import { SERVICE_INFO } from "@/lib/serviceInfo";
 import { missionPresentation } from "@/lib/missionCatalog";
@@ -38,7 +38,7 @@ type PageConfig = {
   sectionDescription: string;
 };
 
-type PortalCard = { image: string | StaticImageData; tag: string; secondaryTag?: string; facilityTag?: string; title: string; description: string; searchText?: string; meta: string; icon: AppIconName; href?: string; mapHref?: string; order?: number; hidden?: boolean; latitude?: number | null; longitude?: number | null; sigun?: string | null; kakaoPlaceId?: string | null };
+type PortalCard = { image: string | StaticImageData | null; tag: string; secondaryTag?: string; facilityTag?: string; title: string; description: string; searchText?: string; meta: string; icon: AppIconName; href?: string; mapHref?: string; order?: number; hidden?: boolean; latitude?: number | null; longitude?: number | null; sigun?: string | null; kakaoPlaceId?: string | null };
 
 type CoursePlan = {
   title: string;
@@ -89,7 +89,7 @@ const configs: Record<PortalPageKey, PageConfig> = {
     icon: "calendar",
     action: { label: "미션과 함께 보기", href: "/missions" },
     stats: [],
-    sectionTitle: "다가오는 행사",
+    sectionTitle: "진행 중 · 다가오는 행사",
     sectionDescription: "행사 일정과 장소를 확인하고, 참가 접수는 공식 안내에서 확인해 주세요.",
   },
   mypage: {
@@ -187,12 +187,6 @@ function sportIcon(category: string): AppIconName {
   return "activity";
 }
 
-function activityDate(startsAt?: string | null, endsAt?: string | null) {
-  const format = (value: string) => value.slice(0, 10).replaceAll("-", ".");
-  if (startsAt && endsAt) return `${format(startsAt)} ~ ${format(endsAt)}`;
-  return startsAt ? format(startsAt) : "일정 확인 중";
-}
-
 async function loadCards(page: PortalPageKey, dataPage = 1): Promise<PortalCard[]> {
   if (page === "sports") {
     return (await api.sports.list({ page: dataPage, size: sportsPageSize }))
@@ -216,18 +210,17 @@ async function loadCards(page: PortalPageKey, dataPage = 1): Promise<PortalCard[
   }
   if (page === "events") {
     const events = await api.events.list({ page: 1, size: 100 });
-    return [...events]
-      .sort((first, second) => compareEvents(first, second))
-      .map((activity) => ({
-      image: activity.representativeImageUrl ?? unavailablePhoto,
-      tag: activity.sportName ? "스포츠 행사" : activity.category === "festival" ? "축제" : "이벤트",
-      secondaryTag: eventParticipation(activity)?.label,
+    return upcomingEvents(events).map((activity) => ({
+      image: activity.representativeImageUrl,
+      tag: eventCategory(activity),
+      secondaryTag: eventSchedule(activity).label,
       title: activity.placeName ?? activity.sportName ?? `행사 #${activity.id}`,
-      description: activity.summary ?? "강원에서 열리는 스포츠 행사입니다.",
-      meta: `${activityDate(activity.startsAt, activity.endsAt)} · ${activity.sigun ?? activity.region ?? "강원"}`,
+      description: activity.summary ?? "",
+      meta: `${eventPeriod(activity)} · ${activity.sigun ?? activity.region ?? "강원"}`,
+      facilityTag: eventParticipation(activity)?.label,
       icon: "calendar" as const,
-      href: `/events/detail?id=${activity.id}`,
-      }));
+      href: `/events/detail/?id=${activity.id}`,
+    }));
   }
   if (page === "courses") {
     return (await api.courses.list()).map((course) => ({
@@ -606,7 +599,7 @@ function PortalPageContent({ page }: { page: PortalPageKey }) {
             {cards.map((card, index) => {
               const content = <article className="group flex h-full flex-col overflow-hidden rounded-2xl border border-[#e0e7e2] bg-white shadow-sm transition group-hover:-translate-y-1 group-hover:shadow-xl">
                 <div className="relative aspect-[4/2.5] overflow-hidden">
-                  <Image src={card.image} alt={`${card.title} 대표 이미지`} fill sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw" className="object-cover transition duration-300 group-hover:scale-105" />
+                  {card.image ? <Image src={card.image} alt={`${card.title} 대표 이미지`} fill sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw" className="object-cover transition duration-300 group-hover:scale-105" /> : <div aria-hidden="true" className="absolute inset-0 grid place-items-center bg-gradient-to-br from-[#e8f3ec] to-[#c2ddcc] text-[#3c7455]"><AppIcon name="calendar" className="size-10" /></div>}
                   <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
                     {card.order && <span className="flex size-7 items-center justify-center rounded-full bg-[#008f45] text-xs font-bold text-white" aria-label={`${card.order}번째 장소`}>{card.order}</span>}
                     <span className="rounded-lg bg-white/95 px-2.5 py-1 text-xs font-semibold text-[#344054]">{card.tag}</span>
@@ -617,7 +610,7 @@ function PortalPageContent({ page }: { page: PortalPageKey }) {
                   <span className="flex size-9 items-center justify-center rounded-xl bg-[#e8f3ec] text-[#008f45]"><AppIcon name={card.icon} className="size-4" /></span>
                   <h3 className="mt-4 font-bold">{card.title}</h3>
                   {card.facilityTag && <p className="mt-2 flex items-center gap-1.5 text-xs font-bold text-[#8a6800]"><AppIcon name="clipboard" />{card.facilityTag}</p>}
-                  {card.description && <p className="mt-2 min-h-10 text-sm leading-5 text-[#6f7a87]">{card.description}</p>}
+                  {card.description && <p className={`mt-2 min-h-10 text-sm leading-5 text-[#6f7a87]${page === "events" ? " line-clamp-3" : ""}`}>{card.description}</p>}
                   <p className="mt-4 flex items-center gap-1.5 text-xs font-semibold text-[#008f45]"><AppIcon name="mapPin" />{card.meta}</p>
                   {card.mapHref && <div className="mt-auto flex gap-2 border-t border-[#edf1ee] pt-4"><a href={card.mapHref} target="_blank" rel="noopener noreferrer" className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#fae100] px-3 text-xs font-bold text-[#191919] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8a7d00]"><AppIcon name="map" />카카오맵</a></div>}
                 </div>

@@ -1,6 +1,50 @@
 import { eventParticipationSchema, type ActivityResponse } from "./api/dto";
 
 type Event = Pick<ActivityResponse, "metadata" | "startsAt" | "endsAt" | "sportName">;
+const seoulDay = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" });
+const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function isSportsEvent(event: Pick<Event, "sportName" | "metadata">) {
+  return Boolean(event.sportName) || event.metadata?.eventType === "sports";
+}
+
+export function eventCategory(event: Pick<ActivityResponse, "category" | "metadata" | "source" | "sportName">) {
+  if (isSportsEvent(event)) return "스포츠 행사";
+  if (event.category === "festival" || event.metadata?.eventType === "festival"
+    || String(event.metadata?.contenttypeid) === "15" || event.source === "tourapi") return "축제";
+  return "지역 행사";
+}
+
+export function eventPeriod(event: Pick<Event, "startsAt" | "endsAt">) {
+  const format = (value: string | null | undefined) => {
+    const time = kstTimestamp(value);
+    return Number.isFinite(time) ? seoulDay.format(time).replaceAll("-", ".") : null;
+  };
+  const start = format(event.startsAt);
+  const end = format(event.endsAt);
+  if (!start) return end ? `${end}까지` : "일정 확인 중";
+  return end && end !== start ? `${start} ~ ${end}` : start;
+}
+
+export function eventSchedule(event: Pick<Event, "startsAt" | "endsAt">, now = Date.now()) {
+  const startTime = kstTimestamp(event.startsAt);
+  const endTime = kstTimestamp(event.endsAt);
+  const lastTime = Number.isFinite(endTime) ? endTime : startTime;
+  // Older TourAPI records use KST midnight for an inclusive final event day.
+  const hasExactEndTime = Number.isFinite(endTime) && (endTime + KST_OFFSET_MS) % DAY_MS !== 0;
+  if ((Number.isFinite(lastTime) && seoulDay.format(lastTime) < seoulDay.format(now)) || (hasExactEndTime && endTime < now)) {
+    return { status: "ended", label: "행사 종료" } as const;
+  }
+  if (startTime > now) return { status: "upcoming", label: "개최 예정" } as const;
+  if (startTime <= now) return { status: "inProgress", label: "진행 중" } as const;
+  return { status: "unknown", label: "일정 확인 중" } as const;
+}
+
+export function upcomingEvents<T extends Event>(events: T[], now = Date.now()) {
+  return events.filter((event) => eventSchedule(event, now).status !== "ended")
+    .sort((first, second) => compareEvents(first, second, now));
+}
 
 function kstTimestamp(value: string | null | undefined) {
   if (!value) return NaN;
@@ -11,10 +55,10 @@ export function eventParticipation(event: Event, now = Date.now()) {
   const parsed = eventParticipationSchema.safeParse(event.metadata?.participation);
   if (!parsed.success) return null;
   const guide = parsed.data;
-  const pastEvent = kstTimestamp(event.endsAt) < now;
+  const pastEvent = eventSchedule(event, now).status === "ended";
   const closed = guide.status === "closed" || (guide.closesAt && Date.parse(guide.closesAt) <= now);
   const planned = guide.opensAt && Date.parse(guide.opensAt) > now;
-  const stale = now - Date.parse(`${guide.verifiedAt}T00:00:00+09:00`) >= 7 * 86400000;
+  const stale = now - Date.parse(`${guide.verifiedAt}T00:00:00+09:00`) >= 7 * DAY_MS;
   const onsite = guide.mode === "onsite" || (closed && guide.onsiteAvailable && guide.status !== "closed");
   const status = pastEvent ? "ended"
     : guide.mode === "spectator" ? "spectator"
@@ -36,8 +80,7 @@ export function eventParticipation(event: Event, now = Date.now()) {
 }
 
 export function compareEvents(first: Event, second: Event, now = Date.now()) {
-  const sports = (event: Event) => Boolean(event.sportName) || event.metadata?.eventType === "sports";
-  const sportsOrder = Number(sports(second)) - Number(sports(first));
+  const sportsOrder = Number(isSportsEvent(second)) - Number(isSportsEvent(first));
   if (sportsOrder) return sportsOrder;
   const rankOrder = (eventParticipation(first, now)?.rank ?? 2) - (eventParticipation(second, now)?.rank ?? 2);
   if (rankOrder) return rankOrder;

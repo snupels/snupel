@@ -13,7 +13,7 @@ function load(file, dependencies = require) {
   return context.exports;
 }
 const dto = load("lib/api/dto.ts");
-const { eventParticipation, compareEvents } = load("lib/eventParticipation.ts", (name) => name === "./api/dto" ? dto : require(name));
+const { eventCategory, eventParticipation, eventPeriod, eventSchedule, compareEvents, upcomingEvents } = load("lib/eventParticipation.ts", (name) => name === "./api/dto" ? dto : require(name));
 const now = Date.parse("2026-09-08T12:00:00+09:00");
 const guide = { mode: "registration", status: "open", verifiedAt: "2026-09-08" };
 const event = (participation = guide, overrides = {}) => ({
@@ -54,9 +54,29 @@ assert.deepEqual(items, [general, closed, spectator, joinable], "sorting must no
 assert.ok(compareEvents(event(guide, { startsAt: null }), joinable, now) > 0);
 assert.ok(compareEvents(event(guide, { startsAt: "2026-09-18T09:00:00" }), joinable, now) < 0);
 
+const finalDay = event(guide, { endsAt: "2026-09-20T00:00:00" });
+assert.equal(eventSchedule(finalDay, now).label, "개최 예정");
+assert.equal(eventSchedule(finalDay, Date.parse("2026-09-20T12:00:00+09:00")).label, "진행 중");
+assert.equal(eventSchedule(finalDay, Date.parse("2026-09-20T15:00:00Z")).label, "행사 종료");
+assert.equal(eventSchedule({ startsAt: finalDay.startsAt, endsAt: "2026-09-20T12:00:00" }, Date.parse("2026-09-20T12:00:01+09:00")).status, "ended");
+assert.equal(eventSchedule({ startsAt: null, endsAt: null }, now).status, "unknown");
+assert.equal(eventPeriod(finalDay), "2026.09.19 ~ 2026.09.20");
+assert.equal(eventPeriod({ startsAt: "2026-09-18T15:00:00Z", endsAt: "2026-09-19T23:00:00" }), "2026.09.19");
+assert.equal(eventPeriod({ startsAt: null, endsAt: "2026-09-19T15:00:00" }), "2026.09.19까지");
+assert.equal(eventPeriod({ startsAt: null, endsAt: null }), "일정 확인 중");
+
+const past = event(guide, { startsAt: "2026-08-30T00:00:00", endsAt: null });
+const festival = event(undefined, { category: "event", source: "tourapi", metadata: { contenttypeid: 15 }, sportName: null });
+assert.equal(eventCategory(festival), "축제");
+assert.equal(eventCategory({ ...festival, source: null, metadata: { eventType: "festival" } }), "축제");
+assert.equal(eventCategory({ ...festival, metadata: { eventType: "sports" } }), "스포츠 행사");
+assert.equal(eventCategory({ ...festival, source: null, metadata: null }), "지역 행사");
+assert.deepEqual(Array.from(upcomingEvents([past, festival, finalDay], now)), [finalDay, festival]);
+
 const cards = source("components/PortalPage.tsx");
-assert.ok(cards.includes("compareEvents(first, second)"));
-assert.ok(cards.includes("secondaryTag: eventParticipation(activity)?.label"));
+assert.ok(cards.includes("upcomingEvents(events).map"));
+assert.ok(cards.includes("secondaryTag: eventSchedule(activity).label"));
+assert.ok(cards.includes("facilityTag: eventParticipation(activity)?.label"));
 const detail = source("components/EventDetailPage.tsx");
 assert.ok(detail.includes('aria-label="참가 안내"'));
 for (const label of ["참여 종목", "참가 대상", "참가비", "신청 방법", "공식 안내 확인일", "실시간 연동이 아닙니다"]) assert.ok(detail.includes(label));
@@ -65,5 +85,7 @@ assert.ok(detail.includes('event.metadata?.imageType === "photo"'));
 assert.ok(detail.includes("showModal()"));
 assert.ok(detail.includes("onCancel={closePoster}"));
 assert.ok(detail.includes("Google 캘린더에 추가"));
+assert.ok(detail.includes("hasEnded ? null : googleCalendarHref(event)"));
+assert.ok(detail.includes("<SaveActivityButton activityId={event.id}"));
 assert.ok(detail.includes('rel="noopener noreferrer"'));
 console.log("PASS: verified event participation, KST deadlines, stale/onsite status, sports ranking and unchanged detail actions");
