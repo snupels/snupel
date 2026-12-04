@@ -10,6 +10,7 @@ import { SERVICE_INFO } from "@/lib/serviceInfo";
 import { ApiError } from "@/lib/api/repository";
 import { passportLevelLabel, resolvePassportLevel } from "@/lib/passportLevel";
 import { AppIcon, type AppIconName } from "./AppIcon";
+import { EventPhoto, eventPhotoAttribution } from "./EventPhoto";
 import heroImage from "@/imports/LandingPage/a0d5da596bc83d9effc7a18d6702727ac6b06d43.png";
 
 const categories: Array<{ image?: string; icon?: AppIconName; title: string; description: string; filter: string; color: string; tint: string }> = [
@@ -75,6 +76,8 @@ export default function HomePage() {
   const featuredCount = featuredEvents.length;
   const featured = featuredEvents[heroIndex];
   const featuredImage = featured?.representativeImageUrl;
+  const featuredAttribution = eventPhotoAttribution(featured?.metadata);
+  const heroBackground = featuredImage && !featuredAttribution && featuredImage !== failedHeroImage ? featuredImage : heroImage;
   const eventCards = events.slice(0, 4);
   const hero = featured ? {
     tag: `${eventCategory(featured)} · ${eventSchedule(featured).label}`,
@@ -198,7 +201,7 @@ export default function HomePage() {
     <div className="bg-[#f3f7f4] text-[#172033]">
       <section className="bg-gradient-to-b from-[#e8f0eb] via-[#f3f7f4] to-[#f3f7f4] px-4 pb-14 pt-8 sm:px-6 lg:px-8">
         <div data-testid="home-hero" className="relative mx-auto min-h-[500px] max-w-[1280px] overflow-hidden rounded-[28px] bg-[#244839] shadow-[0_20px_60px_rgba(21,55,40,0.18)]">
-          <Image key={featured?.id ?? "evergreen"} src={featuredImage && featuredImage !== failedHeroImage ? featuredImage : heroImage} alt="" fill preload={!featured} sizes="(max-width: 1280px) 100vw, 1280px" className="object-cover" onError={() => { if (featuredImage) setFailedHeroImage(featuredImage); }} />
+          <Image key={featured?.id ?? "evergreen"} src={heroBackground} alt="" fill preload={!featured} sizes="(max-width: 1280px) 100vw, 1280px" className="object-cover" onError={() => { if (typeof heroBackground === "string") setFailedHeroImage(heroBackground); }} />
           <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(10,35,27,0.84)_0%,rgba(10,35,27,0.68)_48%,rgba(10,35,27,0.58)_100%)]" />
           <div className="relative z-10 grid min-h-[500px] items-center gap-8 p-6 sm:p-10 lg:grid-cols-[190px_minmax(0,1fr)_220px] lg:p-12">
             <aside data-testid="home-weather" className="order-2 rounded-2xl border border-white/60 bg-white/95 p-5 shadow-xl backdrop-blur lg:order-1">
@@ -224,6 +227,7 @@ export default function HomePage() {
               <div data-testid="home-hero-heading" className="mt-3 flex h-28 items-center gap-3 sm:h-24 sm:gap-4">
                 <h1 className="min-w-0 flex-1 text-[26px] font-bold leading-[1.2] tracking-[-0.04em] sm:text-[32px] xl:text-[40px]">{hero.title}</h1>
               </div>
+              {featuredImage && featuredAttribution && <EventPhoto src={featuredImage} title={hero.title} attribution={featuredAttribution} sizes="(max-width: 640px) 90vw, 400px" className="mb-4 max-w-[400px] overflow-hidden rounded-xl bg-white" frameClassName="aspect-video" />}
               <p className="mt-3 min-h-24 max-w-xl line-clamp-4 text-sm leading-6 text-white/90 sm:min-h-18 sm:line-clamp-3 sm:text-base">{hero.description}</p>
               {featured && <div className="mt-6 space-y-2 text-sm text-white/90">
                 <p className="flex items-center gap-2"><AppIcon name="calendar" className="size-4" />{eventPeriod(featured)}</p>
@@ -308,19 +312,21 @@ export default function HomePage() {
           <div className="mt-7 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {eventCards.map((event) => {
               const title = event.placeName ?? `강원 행사 #${event.id}`;
-              return <Link key={event.id} href={`/events/detail/?id=${event.id}`} className="group block cursor-pointer rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#008f45]">
-                <article className="h-full overflow-hidden rounded-2xl border border-[#e0e7e2] bg-white shadow-sm transition group-hover:-translate-y-1 group-hover:shadow-lg">
-                  <div className="relative aspect-[4/2.35] overflow-hidden bg-[#e6eee9]">
-                    {event.representativeImageUrl ? <Image src={event.representativeImageUrl} alt="" fill sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw" className="object-cover transition duration-300 group-hover:scale-105" /> : <AppIcon name="calendar" className="absolute inset-0 m-auto size-10 text-[#788f80]" />}
+              const image = event.representativeImageUrl;
+              const photoAttribution = image ? eventPhotoAttribution(event.metadata) : null;
+              const sizes = "(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw";
+              return <article key={event.id} className="group relative h-full overflow-hidden rounded-2xl border border-[#e0e7e2] bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-lg focus-within:ring-2 focus-within:ring-[#008f45]">
+                  {photoAttribution && image ? <EventPhoto src={image} title={title} attribution={photoAttribution} sizes={sizes} frameClassName="aspect-[4/2.35]" /> : <div className="relative aspect-[4/2.35] overflow-hidden bg-[#e6eee9]">
+                    {image ? <Image src={image} alt="" fill sizes={sizes} className="object-cover transition duration-300 group-hover:scale-105" /> : <AppIcon name="calendar" className="absolute inset-0 m-auto size-10 text-[#788f80]" />}
                     <span className="absolute left-3 top-3 rounded-md bg-white/95 px-2 py-1 text-xs font-semibold">{eventCategory(event)}</span>
-                  </div>
+                  </div>}
                   <div className="p-4">
-                    <h3 className="font-bold">{title}</h3>
+                    {photoAttribution && <p className="mb-1 text-xs font-semibold text-[#526a5b]">{eventCategory(event)}</p>}
+                    <h3 className="font-bold"><Link href={`/events/detail/?id=${event.id}`} className="before:absolute before:inset-0 before:content-['']">{title}</Link></h3>
                     <p className="mt-2 flex items-center gap-1.5 text-xs text-[#6d7884]"><AppIcon name="calendar" />{eventPeriod(event)}</p>
                     <p className="mt-2 flex items-center gap-1.5 text-xs font-medium text-[#008f45]"><AppIcon name={event.hasMission ? "award" : "mapPin"} />{event.hasMission ? "패스포트 미션 참여 가능" : event.sigun ?? event.region ?? "강원특별자치도"}</p>
                   </div>
-                </article>
-              </Link>;
+                </article>;
             })}
           </div>
         </div>

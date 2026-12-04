@@ -17,6 +17,7 @@ const dependencies = {
   "@/lib/api/repository": {},
   "@/lib/passportLevel": {},
   "./AppIcon": { AppIcon: () => null },
+  "./EventPhoto": { eventPhotoAttribution: () => null },
 };
 const context = {
   exports: {},
