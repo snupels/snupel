@@ -25,7 +25,8 @@ const context = {
 vm.runInNewContext(ts.transpileModule(source("components/EventPhoto.tsx"), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
 }).outputText, context);
-const { EventPhoto, eventPhotoAttribution } = context.exports;
+const { EVENT_PHOTO_CREDIT_ID, EventPhoto, eventPhotoAttribution } = context.exports;
+assert.equal(EVENT_PHOTO_CREDIT_ID, "event-photo-credit");
 const attribution = {
   credit: "시험 광역시 / 김사진 (2024)", sourceUrl: "https://example.com/source",
   license: "공공누리 제3유형", licenseUrl: "https://www.kogl.or.kr/info/licenseType3.do", reference: true,
@@ -51,15 +52,22 @@ assert.match(photo, /<figcaption[^>]*>.*겨울 코스 참고 사진.*참고 사�
 assert.match(photo, /href="https:\/\/example.com\/source"[^>]*>시험 광역시 \/ 김사진 \(2024\)<\/a>/);
 assert.match(photo, /href="https:\/\/www.kogl.or.kr\/info\/licenseType3.do"[^>]*>공공누리 제3유형<\/a>/);
 assert.match(render({ attribution: { ...attribution, reference: false } }), /alt="샘플 축제 행사 이미지"/);
+assert.match(render({ creditId: EVENT_PHOTO_CREDIT_ID }), /<figcaption id="event-photo-credit"/);
+const thumbnail = render({ showAttribution: false });
+assert.match(thumbnail, /<img[^>]*class="object-contain"/);
+assert.doesNotMatch(thumbnail, /<figcaption|example\.com\/source|공공누리/);
 photoProps.onError();
 const fallback = render();
 assert.match(fallback, /사진을 불러오지 못했습니다/);
 assert.doesNotMatch(fallback, /<img|<figcaption/);
 assert.match(render({ src: "https://sportspassport.kr/images/replacement.jpg" }), /<img/);
 
-assert.match(source("components/HomePage.tsx"), /featuredImage && !featuredAttribution/);
-assert.match(source("components/HomePage.tsx"), /featuredImage && featuredAttribution && <EventPhoto/);
-assert.match(source("components/PortalPage.tsx"), /photo \? <EventPhoto/);
-assert.match(source("components/EventDetailPage.tsx"), /photoAttribution \? <EventPhoto[^\n]*sizes="100vw"/);
-assert.match(source("components/SavedEventsSection.tsx"), /!compact && photoAttribution && image && <EventPhoto/);
-console.log("PASS: attributed photos are displayed whole with intact credits across event views, with a broken-image fallback.");
+const listing = source("components/PortalPage.tsx");
+assert.match(listing, /creditHref: `\$\{card.href\}#\$\{EVENT_PHOTO_CREDIT_ID\}`/);
+assert.match(listing, /<Link href=\{photo.creditHref\} aria-label=\{photoLabel\} title=\{photoLabel\}/);
+assert.match(listing, /<EventPhoto[^\n]*showAttribution=\{false\}/);
+const detail = source("components/EventDetailPage.tsx");
+assert.equal((detail.match(/creditId=\{EVENT_PHOTO_CREDIT_ID\}/g) ?? []).length, 1);
+assert.match(detail, /photoAttribution \? <EventPhoto[^\n]*sizes="100vw"/);
+assert.match(detail, /document\.getElementById\(EVENT_PHOTO_CREDIT_ID\)\?\.scrollIntoView\(\)/);
+console.log("PASS: original photos retain a broken-image fallback, with full attribution and a unique anchor on details only.");

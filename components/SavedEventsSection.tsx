@@ -8,7 +8,7 @@ import { api } from "@/lib/api/service";
 import { loginHref } from "@/lib/auth-flow";
 import { isSavedEvent, savedEventHref, savedEventPeriod } from "@/lib/savedEvents";
 import { AppIcon } from "./AppIcon";
-import { EventPhoto, eventPhotoAttribution } from "./EventPhoto";
+import { EVENT_PHOTO_CREDIT_ID, EventPhoto, eventPhotoAttribution } from "./EventPhoto";
 import { googleCalendarHref } from "@/lib/eventCalendar";
 
 export function SavedEventsSection({ compact = false }: { compact?: boolean }) {
@@ -87,10 +87,14 @@ export function SavedEventCard({ item, compact = false }: { item: SavedActivityR
   const calendarHref = googleCalendarHref(item.activity);
   const image = item.activity.representativeImageUrl;
   const photoAttribution = image ? eventPhotoAttribution(item.activity.metadata) : null;
+  const href = savedEventHref(item);
+  const photoLabel = `${title} 사진 출처 보기`;
   const sizes = "(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 25vw";
   return <article className={`overflow-hidden rounded-2xl border border-[#dce5df] ${compact ? "bg-[#f6f8f7]" : "bg-white"}`}>
-    {!compact && photoAttribution && image && <EventPhoto src={image} title={title} attribution={photoAttribution} sizes={sizes} frameClassName="aspect-[4/3]" />}
-    <Link href={savedEventHref(item)} className={`group block transition hover:bg-[#f1f7f3] focus-visible:outline-2 focus-visible:outline-[#008f45] ${compact ? "p-4" : ""}`}>
+    {!compact && photoAttribution && image && <Link href={`${href}#${EVENT_PHOTO_CREDIT_ID}`} aria-label={photoLabel} title={photoLabel} className="block focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#008f45]">
+      <EventPhoto src={image} title={title} attribution={photoAttribution} sizes={sizes} frameClassName="aspect-[4/3]" showAttribution={false} />
+    </Link>}
+    <Link href={href} className={`group block transition hover:bg-[#f1f7f3] focus-visible:outline-2 focus-visible:outline-[#008f45] ${compact ? "p-4" : ""}`}>
     {!compact && !photoAttribution && <div className="relative aspect-[4/3] bg-[#edf2ee]">{image ? <Image src={image} alt={`${title} 행사 이미지`} fill sizes={sizes} className="object-contain" unoptimized /> : <span className="flex h-full items-center justify-center text-[#90a097]"><AppIcon name="calendar" className="size-10" /></span>}</div>}
     <div className={compact ? "" : "p-5"}>
       <span className="text-xs font-bold text-[#008f45]">행사 저장</span>

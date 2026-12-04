@@ -17,7 +17,7 @@ import { isExcludedSportActivity, sportsImage } from "@/lib/sportsImage";
 import { AppIcon, type AppIconName } from "./AppIcon";
 import { CoursePreferences } from "./CoursePreferences";
 import heroImage from "@/imports/LandingPage/a0d5da596bc83d9effc7a18d6702727ac6b06d43.png";
-import { EventPhoto, eventPhotoAttribution, type EventPhotoAttribution } from "./EventPhoto";
+import { EVENT_PHOTO_CREDIT_ID, EventPhoto, eventPhotoAttribution, type EventPhotoAttribution } from "./EventPhoto";
 
 export type PortalPageKey = "sports" | "courses" | "missions" | "events" | "mypage";
 
@@ -599,8 +599,9 @@ function PortalPageContent({ page }: { page: PortalPageKey }) {
           </section>}
           <div className={`mt-8 grid gap-5 sm:grid-cols-2 ${page === "courses" ? "lg:grid-cols-5" : "lg:grid-cols-4"}`}>
             {cards.map((card, index) => {
-              const photo = typeof card.image === "string" && card.photoAttribution
-                ? { src: card.image, attribution: card.photoAttribution } : null;
+              const photo = typeof card.image === "string" && card.photoAttribution && card.href
+                ? { src: card.image, attribution: card.photoAttribution, creditHref: `${card.href}#${EVENT_PHOTO_CREDIT_ID}` } : null;
+              const photoLabel = `${card.title} 사진 출처 보기`;
               const sizes = "(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw";
               const tags = <>
                 {card.order && <span className="flex size-7 items-center justify-center rounded-full bg-[#008f45] text-xs font-bold text-white" aria-label={`${card.order}번째 장소`}>{card.order}</span>}
@@ -608,7 +609,9 @@ function PortalPageContent({ page }: { page: PortalPageKey }) {
                 {card.secondaryTag && <span className="rounded-lg bg-[#173a2d]/95 px-2.5 py-1 text-xs font-semibold text-white">{card.secondaryTag}</span>}
               </>;
               const content = <article className="group flex h-full flex-col overflow-hidden rounded-2xl border border-[#e0e7e2] bg-white shadow-sm transition group-hover:-translate-y-1 group-hover:shadow-xl focus-within:ring-2 focus-within:ring-[#008f45]">
-                {photo ? <EventPhoto {...photo} title={card.title} sizes={sizes} frameClassName="aspect-[4/2.5]" /> : <div className="relative aspect-[4/2.5] overflow-hidden">
+                {photo ? <Link href={photo.creditHref} aria-label={photoLabel} title={photoLabel} className="block focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#008f45]">
+                  <EventPhoto src={photo.src} attribution={photo.attribution} title={card.title} sizes={sizes} frameClassName="aspect-[4/2.5]" showAttribution={false} />
+                </Link> : <div className="relative aspect-[4/2.5] overflow-hidden">
                   {card.image ? <Image src={card.image} alt={`${card.title} 대표 이미지`} fill sizes={sizes} className="object-cover transition duration-300 group-hover:scale-105" /> : <div aria-hidden="true" className="absolute inset-0 grid place-items-center bg-gradient-to-br from-[#e8f3ec] to-[#c2ddcc] text-[#3c7455]"><AppIcon name="calendar" className="size-10" /></div>}
                   <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">{tags}</div>
                 </div>}
