@@ -1,15 +1,16 @@
 "use client";
 
-import Image, { type StaticImageData } from "next/image";
+import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState, type CSSProperties } from "react";
 import { api } from "@/lib/api/service";
+import type { ActivityExploreResponse } from "@/lib/api/dto";
+import { eventCategory, eventPeriod, eventSchedule, selectFeaturedEvents, upcomingEvents } from "@/lib/eventParticipation";
 import { SERVICE_INFO } from "@/lib/serviceInfo";
 import { ApiError } from "@/lib/api/repository";
 import { passportLevelLabel, resolvePassportLevel } from "@/lib/passportLevel";
 import { AppIcon, type AppIconName } from "./AppIcon";
-import chuncheonMarathonImage from "@/imports/LandingPage/2026-chuncheon-marathon-hero.jpg";
-import digitalTourCardImage from "@/imports/LandingPage/digital-tour-card-gangwon-hero.png";
+import heroImage from "@/imports/LandingPage/a0d5da596bc83d9effc7a18d6702727ac6b06d43.png";
 
 const categories: Array<{ image?: string; icon?: AppIconName; title: string; description: string; filter: string; color: string; tint: string }> = [
   { icon: "mountain", title: "산악 스포츠", description: "산악자전거 · 트레일 러닝", filter: "산악스포츠", color: "#008f45", tint: "#f0f8f3" },
@@ -19,64 +20,13 @@ const categories: Array<{ image?: string; icon?: AppIconName; title: string; des
   { image: "/olympic-rings-white.svg", title: "올림픽 레거시", description: "스키점프 · 경기장 투어", filter: "올림픽레거시", color: "#536477", tint: "#f5f7f9" },
 ];
 
-const heroChallenges: Array<{
-  image: StaticImageData | string;
-  tag: string;
-  title: string;
-  description: string;
-  date: string;
-  location: string;
-  actionLabel?: string;
-  href?: string;
-  tone?: "fire" | "marvel";
-  logo?: string;
-  artwork?: string;
-}> = [
-  {
-    image: "https://sqnc.global/_next/static/media/hero-fire-first-frame.e3bf6c5e.jpg",
-    tone: "fire",
-    artwork: "https://sqnc.global/_next/static/media/logo-buldak-burning-festa-with-peppo.349e9f3b.png",
-    tag: "개최 예정 · 트레일러닝",
-    title: "불닭 버닝 페스타 With 페포",
-    description: "대관령의 초원을 달리는 5K·13K·23K 트레일런. 평창 삼양라운드힐에서 러닝과 캠핑·웰니스를 함께 즐겨보세요.",
-    date: "2026.10.24(토) ~ 10.25(일)",
-    location: "평창 삼양라운드힐",
-    actionLabel: "공식 홈페이지",
-    href: "https://sqnc.global/buldak-burning-festa-with-peppo",
-  },
-  {
-    image: "https://marvelrunkorea2026.com/images/main/hero-characters.png",
-    tone: "marvel",
-    logo: "https://marvelrunkorea2026.com/images/coming-soon/marvel-run-logo.png",
-    tag: "개최 예정 · 마블 테마 러닝",
-    title: "2026 마블런",
-    description: "마블 히어로와 함께 달리는 인제스피디움. 10km·5km·2.3km 코스에서 나만의 히어로 레이스를 시작해 보세요.",
-    date: "2026.10.31(토)",
-    location: "인제 인제스피디움",
-    actionLabel: "공식 홈페이지",
-    href: "https://marvelrunkorea2026.com/",
-  },
-  {
-    image: chuncheonMarathonImage,
-    tag: "개최 예정",
-    title: "2026 춘천마라톤",
-    description: "아름다운 의암호 순환 코스를 달리는 대한민국 대표 가을 마라톤을 만나보세요.",
-    date: "2026.10.25(일) 09:00",
-    location: "춘천 공지천교",
-    actionLabel: "공식 홈페이지",
-    href: "https://www.chuncheonmarathon.com/",
-  },
-  {
-    image: digitalTourCardImage,
-    tag: "진행중",
-    title: "서핑타고 강원여행 혜택쿠폰받자",
-    description: "디지털 관광주민증을 등록하고 강원권 먹거리·관람·체험 혜택쿠폰을 받아보세요.",
-    date: "2026.08.07 ~ 2026.10.31",
-    location: "강원권 디지털 관광주민증 지역",
-    actionLabel: "디지털 관광주민증 등록하기",
-    href: "https://korean.visitkorea.or.kr/membership-event/coupon/event?round=15",
-  },
-];
+const evergreenHero = {
+  tag: "강원 스포츠 패스포트",
+  title: "강원에서 즐기는 스포츠와 축제",
+  description: "강원의 스포츠 코스와 미션을 찾아보세요. 다가오는 대회와 축제 일정도 한곳에서 확인할 수 있어요.",
+  href: "/events/",
+  actionLabel: "강원 행사 일정 보기",
+};
 
 const quickLinks: Array<{ icon: AppIconName; title: string; description: string; href?: string }> = [
   { icon: "map", title: "지역별로 보기", description: "강원 18개 시군의 활동을 지도에서 확인하세요.", href: "/map" },
@@ -116,14 +66,26 @@ export default function HomePage() {
   const [temperature, setTemperature] = useState<number | null>(null);
   const [temperatureRange, setTemperatureRange] = useState("날씨 불러오는 중");
   const [weatherDetail, setWeatherDetail] = useState("날씨 정보 확인 중");
-  const [eventCards, setEventCards] = useState<Array<{ image: string | null; tag: string; title: string; date: string; reward: string; href?: string }>>([]);
+  const [events, setEvents] = useState<ActivityExploreResponse[]>([]);
+  const [failedHeroImage, setFailedHeroImage] = useState<string | null>(null);
   const [eventMessage, setEventMessage] = useState("행사를 불러오는 중…");
   const [passportProfile, setPassportProfile] = useState<{ displayName: string; stampCount: number | null; level: string | null; status: "loading" | "guest" | "ready" | "error" }>({ displayName: "", stampCount: null, level: null, status: "loading" });
   const [passportRetry, setPassportRetry] = useState(0);
-  const heroChallenge = heroChallenges[heroIndex];
+  const featuredEvents = selectFeaturedEvents(events);
+  const featuredCount = featuredEvents.length;
+  const featured = featuredEvents[heroIndex];
+  const featuredImage = featured?.representativeImageUrl;
+  const eventCards = events.slice(0, 4);
+  const hero = featured ? {
+    tag: `${eventCategory(featured)} · ${eventSchedule(featured).label}`,
+    title: featured.placeName ?? `강원 행사 #${featured.id}`,
+    description: featured.summary || featured.address || "행사 일정과 장소를 확인하세요.",
+    href: `/events/detail/?id=${featured.id}`,
+    actionLabel: "행사 자세히 보기",
+  } : evergreenHero;
   const weatherRegion = gangwonWeatherRegions[weatherRegionIndex];
-  const showPreviousHero = () => setHeroIndex((current) => (current - 1 + heroChallenges.length) % heroChallenges.length);
-  const showNextHero = () => setHeroIndex((current) => (current + 1) % heroChallenges.length);
+  const showPreviousHero = () => setHeroIndex((current) => (current - 1 + featuredCount) % featuredCount);
+  const showNextHero = () => setHeroIndex((current) => (current + 1) % featuredCount);
   const changeWeatherRegion = (direction: -1 | 1) => {
     setWeatherLoading(true);
     setWeatherFailed(false);
@@ -174,13 +136,13 @@ export default function HomePage() {
   }, [weatherRegionIndex, autoPlay, weatherLoading]);
 
   useEffect(() => {
-    if (!autoPlay) return;
+    if (!autoPlay || featuredCount < 2) return;
     const timer = window.setTimeout(() => {
-      setHeroIndex((current) => (current + 1) % heroChallenges.length);
+      setHeroIndex((current) => (current + 1) % featuredCount);
     }, 7000);
 
     return () => window.clearTimeout(timer);
-  }, [heroIndex, autoPlay]);
+  }, [heroIndex, autoPlay, featuredCount]);
 
   useEffect(() => {
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -218,43 +180,26 @@ export default function HomePage() {
   }, [passportRetry]);
 
   useEffect(() => {
+    let active = true;
     api.events.list({ page: 1, size: 100 })
       .then((items) => {
-        if (items.length === 0) {
-          setEventMessage("현재 등록된 행사가 없습니다.");
-          return;
-        }
-        const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date());
-        const sportsFirst = items.filter(item => !item.endsAt || item.endsAt.slice(0, 10) >= today)
-          .sort((first, second) => Number(Boolean(second.sportName)) - Number(Boolean(first.sportName)))
-          .slice(0, 4);
-        setEventCards(sportsFirst.map((item) => ({
-          image: item.representativeImageUrl,
-          tag: item.sportName ? "스포츠 행사" : item.category === "festival" ? "축제" : "이벤트",
-          title: item.placeName ?? item.sportName ?? `강원 행사 #${item.id}`,
-          date: item.startsAt ? item.startsAt.slice(0, 10).replaceAll("-", ".") : "일정 확인 중",
-          reward: item.hasMission ? "패스포트 미션 참여 가능" : (item.sigun ?? item.region ?? "강원특별자치도"),
-          href: `/events/detail?id=${item.id}`,
-        })));
-        setEventMessage(sportsFirst.length ? "" : "현재 예정된 행사가 없습니다. 새 소식을 준비하고 있습니다.");
+        if (!active) return;
+        const current = upcomingEvents(items);
+        setEvents(current);
+        setEventMessage(current.length ? "" : "현재 예정된 행사가 없습니다.");
       })
-      .catch(() => setEventMessage("행사를 불러오지 못했습니다. 잠시 후 다시 확인해 주세요."));
+      .catch(() => {
+        if (active) setEventMessage("행사를 불러오지 못했습니다. 잠시 후 다시 확인해 주세요.");
+      });
+    return () => { active = false; };
   }, []);
 
   return (
     <div className="bg-[#f3f7f4] text-[#172033]">
       <section className="bg-gradient-to-b from-[#e8f0eb] via-[#f3f7f4] to-[#f3f7f4] px-4 pb-14 pt-8 sm:px-6 lg:px-8">
         <div data-testid="home-hero" className="relative mx-auto min-h-[500px] max-w-[1280px] overflow-hidden rounded-[28px] bg-[#244839] shadow-[0_20px_60px_rgba(21,55,40,0.18)]">
-          <Image key={heroChallenge.title} src={heroChallenge.image} alt={`${heroChallenge.title} 배경`} fill preload sizes="(max-width: 1280px) 100vw, 1280px" className={`object-cover ${heroChallenge.tone === "marvel" ? "bg-[#100e26] object-[65%_center]" : ""}`} />
-          <div
-            className="absolute inset-0"
-            style={{ background: heroChallenge.tone === "fire"
-              ? "linear-gradient(90deg,rgba(45,3,7,0.82) 0%,rgba(92,8,16,0.76) 48%,rgba(145,12,22,0.58) 100%)"
-              : heroChallenge.tone === "marvel"
-                ? "linear-gradient(90deg,rgba(9,8,23,0.82) 0%,rgba(15,10,30,0.80) 40%,rgba(18,10,30,0.45) 70%,rgba(48,6,18,0.28) 100%)"
-                : "linear-gradient(90deg,rgba(10,35,27,0.78) 0%,rgba(10,35,27,0.48) 48%,rgba(10,35,27,0.65) 100%)" }}
-          />
-          {heroChallenge.tone === "marvel" && <span className="absolute right-5 top-3 z-10 text-[10px] tracking-wide text-white/75">공식 행사 이미지 · ©2026 MARVEL</span>}
+          <Image key={featured?.id ?? "evergreen"} src={featuredImage && featuredImage !== failedHeroImage ? featuredImage : heroImage} alt="" fill preload={!featured} sizes="(max-width: 1280px) 100vw, 1280px" className="object-cover" onError={() => { if (featuredImage) setFailedHeroImage(featuredImage); }} />
+          <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(10,35,27,0.84)_0%,rgba(10,35,27,0.68)_48%,rgba(10,35,27,0.58)_100%)]" />
           <div className="relative z-10 grid min-h-[500px] items-center gap-8 p-6 sm:p-10 lg:grid-cols-[190px_minmax(0,1fr)_220px] lg:p-12">
             <aside data-testid="home-weather" className="order-2 rounded-2xl border border-white/60 bg-white/95 p-5 shadow-xl backdrop-blur lg:order-1">
               <div className="flex items-center justify-between gap-2">
@@ -275,47 +220,37 @@ export default function HomePage() {
             </aside>
 
             <div className="order-1 max-w-2xl text-white lg:order-2" aria-live="polite">
-              <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${heroChallenge.tone === "marvel" ? "bg-[#d71920]" : "bg-[#02b957]"}`}>{heroChallenge.tag}</span>
+              <span className="inline-flex rounded-full bg-[#008f45] px-3 py-1 text-xs font-semibold">{hero.tag}</span>
               <div data-testid="home-hero-heading" className="mt-3 flex h-28 items-center gap-3 sm:h-24 sm:gap-4">
-                {heroChallenge.logo ? <>
-                  <h1 className="sr-only">{heroChallenge.title}</h1>
-                  <Image src={heroChallenge.logo} alt="MARVEL RUN 2026 KOREA" width={926} height={420} sizes="240px" className="h-full w-auto max-w-full object-contain object-left drop-shadow-lg" />
-                </> : <h1 className="min-w-0 flex-1 text-[26px] font-bold leading-[1.2] tracking-[-0.04em] sm:text-[32px] xl:text-[40px]">{heroChallenge.title}</h1>}
-                {heroChallenge.artwork && <Image src={heroChallenge.artwork} alt="불닭 페포 마스코트와 버닝 페스타 공식 로고" width={1200} height={1053} sizes="(min-width: 1280px) 104px, (min-width: 640px) 96px, 80px" className="h-auto w-20 shrink-0 object-contain drop-shadow-xl sm:w-24 xl:w-[104px]" />}
+                <h1 className="min-w-0 flex-1 text-[26px] font-bold leading-[1.2] tracking-[-0.04em] sm:text-[32px] xl:text-[40px]">{hero.title}</h1>
               </div>
-              <p className="mt-3 min-h-24 max-w-xl text-sm leading-6 text-white/90 sm:min-h-18 sm:text-base">{heroChallenge.description}</p>
-              <div className="mt-6 space-y-2 text-sm text-white/90">
-                <p className="flex items-center gap-2"><AppIcon name="calendar" className="size-4" />{heroChallenge.date}</p>
-                <p className="flex items-center gap-2"><AppIcon name="mapPin" className="size-4" />{heroChallenge.location}</p>
-              </div>
+              <p className="mt-3 min-h-24 max-w-xl line-clamp-4 text-sm leading-6 text-white/90 sm:min-h-18 sm:line-clamp-3 sm:text-base">{hero.description}</p>
+              {featured && <div className="mt-6 space-y-2 text-sm text-white/90">
+                <p className="flex items-center gap-2"><AppIcon name="calendar" className="size-4" />{eventPeriod(featured)}</p>
+                <p className="flex items-center gap-2"><AppIcon name="mapPin" className="size-4" />{featured.sigun ?? featured.region ?? "강원특별자치도"}</p>
+              </div>}
               <div className="mt-5 flex flex-wrap gap-3">
-                {heroChallenge.href ? (
-                  <a href={heroChallenge.href} target="_blank" rel="noopener noreferrer" className={`inline-flex h-11 items-center gap-2 rounded-xl px-5 text-sm font-semibold text-white shadow-lg transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${heroChallenge.tone === "marvel" ? "bg-[#d71920] hover:bg-[#b91018]" : "bg-[#00a94f] hover:bg-[#008f43]"}`}>
-                    {heroChallenge.actionLabel ?? "자세히 보기"}<AppIcon name="arrowRight" />
-                  </a>
-                ) : (
-                  <button type="button" className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#00a94f] px-5 text-sm font-semibold text-white shadow-lg transition hover:bg-[#008f43] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
-                    {heroChallenge.actionLabel ?? "챌린지 참여하기"}<AppIcon name="arrowRight" />
-                  </button>
-                )}
+                <Link href={hero.href} className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#00a94f] px-5 text-sm font-semibold text-white shadow-lg transition hover:bg-[#008f43] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
+                  {hero.actionLabel}<AppIcon name="arrowRight" />
+                </Link>
               </div>
-              <div className="mt-4 flex items-center gap-3 text-sm text-white/90">
-                <button type="button" onClick={showPreviousHero} aria-label="이전 챌린지" className="cursor-pointer rounded-full bg-white/15 p-1.5 transition hover:bg-white/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"><AppIcon name="chevronLeft" /></button>
-                <span className="min-w-9 text-center">{heroIndex + 1} / {heroChallenges.length}</span>
-                <button type="button" onClick={showNextHero} aria-label="다음 챌린지" className="cursor-pointer rounded-full bg-white/15 p-1.5 transition hover:bg-white/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"><AppIcon name="chevronRight" /></button>
-                <div className="ml-1 flex gap-1.5" aria-label="챌린지 선택">
-                  {heroChallenges.map((challenge, index) => (
+              {featuredCount > 1 && <div className="mt-4 flex items-center gap-3 text-sm text-white/90">
+                <button type="button" onClick={showPreviousHero} aria-label="이전 행사" className="cursor-pointer rounded-full bg-white/15 p-1.5 transition hover:bg-white/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"><AppIcon name="chevronLeft" /></button>
+                <span className="min-w-9 text-center">{heroIndex + 1} / {featuredCount}</span>
+                <button type="button" onClick={showNextHero} aria-label="다음 행사" className="cursor-pointer rounded-full bg-white/15 p-1.5 transition hover:bg-white/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"><AppIcon name="chevronRight" /></button>
+                <div className="ml-1 flex gap-1.5" aria-label="행사 선택">
+                  {featuredEvents.map((event, index) => (
                     <button
-                      key={challenge.title}
+                      key={event.id}
                       type="button"
                       onClick={() => setHeroIndex(index)}
-                      aria-label={`${index + 1}번째 챌린지 보기`}
+                      aria-label={`${index + 1}번째 행사 보기`}
                       aria-current={heroIndex === index ? "true" : undefined}
                       className={`h-1.5 cursor-pointer rounded-full transition-all ${heroIndex === index ? "w-6 bg-white" : "w-1.5 bg-white/40 hover:bg-white/70"}`}
                     />
                   ))}
                 </div>
-              </div>
+              </div>}
             </div>
 
             <aside data-testid="home-passport" className="order-3 rounded-2xl bg-white p-4 text-[#172033] shadow-2xl">
@@ -368,12 +303,24 @@ export default function HomePage() {
 
       <section className="bg-[#f3f7f4] py-12">
         <div className="mx-auto max-w-[1180px] px-4 sm:px-6">
-          <div className="flex items-center justify-between"><h2 className="text-xl font-bold">지금 강원에서 열리는 행사</h2><Link href="/events" className="inline-flex items-center gap-1 text-sm font-semibold text-[#008f45]">전체보기<AppIcon name="arrowRight" /></Link></div>
+          <div className="flex items-center justify-between"><h2 className="text-xl font-bold">강원 행사 일정</h2><Link href="/events/" className="inline-flex items-center gap-1 text-sm font-semibold text-[#008f45]">전체보기<AppIcon name="arrowRight" /></Link></div>
           {eventCards.length === 0 && <p role="status" className="mt-7 rounded-2xl border border-[#dfe8e2] bg-white p-8 text-center text-sm text-[#6f7a87]">{eventMessage}</p>}
           <div className="mt-7 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {eventCards.map((event) => {
-              const card = <article className="group h-full overflow-hidden rounded-2xl border border-[#e0e7e2] bg-white shadow-sm transition group-hover:-translate-y-1 group-hover:shadow-lg"><div className="relative aspect-[4/2.35] overflow-hidden">{event.image ? <Image src={event.image} alt={`${event.title} 대표 이미지`} fill sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw" className="object-cover transition duration-300 group-hover:scale-105" /> : <div className="flex h-full items-center justify-center bg-[#e6eee9] text-sm text-[#68736d]">행사 이미지 준비 중</div>}<span className="absolute left-3 top-3 rounded-md bg-white/95 px-2 py-1 text-xs font-semibold">{event.tag}</span></div><div className="p-4"><h3 className="font-bold">{event.title}</h3><p className="mt-2 flex items-center gap-1.5 text-xs text-[#6d7884]"><AppIcon name="calendar" />{event.date}</p><p className="mt-2 flex items-center gap-1.5 text-xs font-medium text-[#008f45]"><AppIcon name="award" />{event.reward}</p></div></article>;
-              return event.href ? <Link key={event.title} href={event.href} className="group block cursor-pointer rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#008f45]">{card}</Link> : <div key={event.title}>{card}</div>;
+              const title = event.placeName ?? `강원 행사 #${event.id}`;
+              return <Link key={event.id} href={`/events/detail/?id=${event.id}`} className="group block cursor-pointer rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#008f45]">
+                <article className="h-full overflow-hidden rounded-2xl border border-[#e0e7e2] bg-white shadow-sm transition group-hover:-translate-y-1 group-hover:shadow-lg">
+                  <div className="relative aspect-[4/2.35] overflow-hidden bg-[#e6eee9]">
+                    {event.representativeImageUrl ? <Image src={event.representativeImageUrl} alt="" fill sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw" className="object-cover transition duration-300 group-hover:scale-105" /> : <AppIcon name="calendar" className="absolute inset-0 m-auto size-10 text-[#788f80]" />}
+                    <span className="absolute left-3 top-3 rounded-md bg-white/95 px-2 py-1 text-xs font-semibold">{eventCategory(event)}</span>
+                  </div>
+                  <div className="p-4">
+                    <h3 className="font-bold">{title}</h3>
+                    <p className="mt-2 flex items-center gap-1.5 text-xs text-[#6d7884]"><AppIcon name="calendar" />{eventPeriod(event)}</p>
+                    <p className="mt-2 flex items-center gap-1.5 text-xs font-medium text-[#008f45]"><AppIcon name={event.hasMission ? "award" : "mapPin"} />{event.hasMission ? "패스포트 미션 참여 가능" : event.sigun ?? event.region ?? "강원특별자치도"}</p>
+                  </div>
+                </article>
+              </Link>;
             })}
           </div>
         </div>

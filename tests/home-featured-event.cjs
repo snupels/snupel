@@ -3,44 +3,37 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
+const React = require("react");
+const { renderToStaticMarkup } = require("react-dom/server");
 const ts = require("typescript");
+
 const home = fs.readFileSync(path.join(__dirname, "../components/HomePage.tsx"), "utf8");
-const catalog = home.slice(home.indexOf("const heroChallenges:"), home.indexOf("const quickLinks:"));
-const context = { chuncheonMarathonImage: "chuncheon.jpg", digitalTourCardImage: "tour-card.png" };
-vm.runInNewContext(ts.transpileModule(catalog + "\nglobalThis.slides = heroChallenges;", {
-  compilerOptions: { module: ts.ModuleKind.CommonJS },
+const dependencies = {
+  "next/image": ({ src, alt }) => React.createElement("img", { src: src.src ?? src, alt }),
+  "next/link": ({ href, children }) => React.createElement("a", { href }, children),
+  "@/lib/api/service": {},
+  "@/lib/eventParticipation": { selectFeaturedEvents: () => [] },
+  "@/lib/serviceInfo": { SERVICE_INFO: {} },
+  "@/lib/api/repository": {},
+  "@/lib/passportLevel": {},
+  "./AppIcon": { AppIcon: () => null },
+};
+const context = {
+  exports: {},
+  require: (id) => dependencies[id] ?? (id.endsWith(".png") ? { src: "/gangwon.png" } : require(id)),
+};
+vm.runInNewContext(ts.transpileModule(home, {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
 }).outputText, context);
-const [featured, marvel, marathon, tourism] = context.slides;
-assert.equal(context.slides.length, 4);
-assert.equal(marvel.title, "2026 마블런");
-assert.equal(marvel.date, "2026.10.31(토)");
-assert.equal(marvel.location, "인제 인제스피디움");
-assert.equal(marvel.href, "https://marvelrunkorea2026.com/");
-assert.equal(marvel.image, "https://marvelrunkorea2026.com/images/main/hero-characters.png");
-assert.equal(marvel.logo, "https://marvelrunkorea2026.com/images/coming-soon/marvel-run-logo.png");
-assert.equal(marvel.tone, "marvel");
-assert.equal(marvel.actionLabel, "공식 홈페이지");
-assert.match(home, /©2026 MARVEL/);
-assert.match(home, /7000/);
-assert.equal(featured.title, "불닭 버닝 페스타 With 페포");
-assert.equal(featured.href, "https://sqnc.global/buldak-burning-festa-with-peppo");
-assert.equal(featured.image, "https://sqnc.global/_next/static/media/hero-fire-first-frame.e3bf6c5e.jpg");
-assert.equal(featured.tone, "fire");
-assert.equal(featured.artwork, "https://sqnc.global/_next/static/media/logo-buldak-burning-festa-with-peppo.349e9f3b.png");
-assert.equal(marathon.artwork, undefined);
-assert.equal(tourism.artwork, undefined);
-assert.equal((home.match(/src=\{heroChallenge.artwork\}/g) || []).length, 1);
-assert.match(home, /불닭 페포 마스코트와 버닝 페스타 공식 로고/);
-assert.equal(marathon.tone, undefined);
-assert.equal(tourism.tone, undefined);
-assert.match(home, /heroChallenge.tone === "fire"/);
-assert.match(home, /rgba\(92,8,16,0.76\)/);
-assert.equal(featured.date, "2026.10.24(토) ~ 10.25(일)");
-assert.equal(featured.location, "평창 삼양라운드힐");
-assert.equal(featured.actionLabel, "공식 홈페이지");
-assert.equal(featured.actionLabel, marathon.actionLabel);
-assert.equal(marathon.title, "2026 춘천마라톤");
-assert.equal(tourism.image, "tour-card.png");
-assert.doesNotMatch(catalog, /홍천|hongcheon/);
-assert.match(home, /setHeroIndex\(\(current\) => \(current \+ 1\) % heroChallenges.length\)/);
-console.log("PASS: official Marvel event added; Buldak, existing slides and 7-second rotation preserved");
+
+const markup = renderToStaticMarkup(React.createElement(context.exports.default));
+assert.match(markup, /강원에서 즐기는 스포츠와 축제/);
+assert.match(markup, /href="\/events\/">강원 행사 일정 보기/);
+assert.match(markup, /src="\/gangwon.png"/);
+assert.doesNotMatch(markup, /이전 행사|다음 행사|불닭 버닝|마블런|춘천마라톤|서핑타고 강원여행/);
+assert.match(home, /api\.events\.list\(/);
+assert.match(home, /setEvents\(current\)/);
+assert.match(home, /const featuredEvents = selectFeaturedEvents\(events\)/);
+assert.match(home, /href: `\/events\/detail\/\?id=\$\{featured\.id\}`/);
+assert.match(home, /featuredCount > 1/);
+console.log("PASS: the homepage renders a scenic event fallback and features dated public events.");

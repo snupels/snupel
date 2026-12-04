@@ -24,7 +24,7 @@ assert.ok(!password.includes('event.currentTarget.reset()'));
 const home = source('components/HomePage.tsx');
 assert.ok(!home.includes('자동 넘김 멈춤'));
 assert.ok(!home.includes('자동 넘김 시작'));
-assert.ok(home.includes('[heroIndex, autoPlay]'));
+assert.ok(home.includes('[heroIndex, autoPlay, featuredCount]'));
 assert.ok(home.includes('prefers-reduced-motion'));
 assert.ok(home.includes('날씨 다시 불러오기'));
 assert.ok(!home.includes('eventImage1'));

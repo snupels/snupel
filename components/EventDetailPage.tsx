@@ -8,16 +8,8 @@ import { api } from "@/lib/api/service";
 import type { ActivityResponse } from "@/lib/api/dto";
 import { AppIcon } from "./AppIcon";
 import { SaveActivityButton } from "./SaveActivityButton";
-import { eventParticipation } from "@/lib/eventParticipation";
+import { eventCategory, eventParticipation, eventPeriod, eventSchedule } from "@/lib/eventParticipation";
 import { googleCalendarHref } from "@/lib/eventCalendar";
-
-function formatDate(value: string | null | undefined) {
-  return value ? value.slice(0, 10).replaceAll("-", ".") : "일정 확인 중";
-}
-
-function detailImage(event: ActivityResponse) {
-  return event.representativeImageUrl || "/place-image-unavailable.svg";
-}
 
 export function EventDetailPage() {
   return <Suspense fallback={<DetailLoading />}><EventDetailRoute /></Suspense>;
@@ -38,6 +30,7 @@ function EventDetailContent({ eventId }: { eventId: number }) {
   const [event, setEvent] = useState<ActivityResponse | null>(null);
   const [error, setError] = useState("");
   const [posterOpen, setPosterOpen] = useState(false);
+  const [posterFailed, setPosterFailed] = useState(false);
   const posterDialogRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -81,13 +74,15 @@ function EventDetailContent({ eventId }: { eventId: number }) {
 
   const title = event.placeName ?? `강원 행사 #${event.id}`;
   const location = event.address ?? event.sigun ?? event.region ?? "강원특별자치도";
-  const posterImage = detailImage(event);
+  const posterImage = posterFailed ? null : event.representativeImageUrl;
+  const schedule = eventSchedule(event);
+  const hasEnded = schedule.status === "ended";
   const participation = eventParticipation(event);
   const organizer = typeof event.metadata?.officialSource === "string" ? event.metadata.officialSource : null;
   const imageCaption = typeof event.metadata?.imageCaption === "string" ? event.metadata.imageCaption : null;
   const imageLabel = event.metadata?.imageType === "photo" ? "행사 사진" : "포스터";
   const closePoster = () => setPosterOpen(false);
-  const calendarHref = googleCalendarHref(event);
+  const calendarHref = hasEnded ? null : googleCalendarHref(event);
 
   return (
     <>
@@ -96,26 +91,33 @@ function EventDetailContent({ eventId }: { eventId: number }) {
         <Link href="/events" className="inline-flex items-center gap-1 text-sm font-semibold text-[#5f6c64] transition hover:text-[#008f45]"><AppIcon name="chevronLeft" />행사 목록으로</Link>
         <article className="mt-6 overflow-hidden rounded-[28px] border border-[#dce6df] bg-white shadow-[0_18px_55px_rgba(23,58,45,0.12)]">
           <div className="relative aspect-[16/8] min-h-[320px] overflow-hidden bg-[#102019]">
-            <Image src={posterImage} alt="" fill sizes="(max-width: 1100px) 100vw, 1100px" className="scale-110 object-cover opacity-30 blur-xl" />
-            <Image src={posterImage} alt={event.representativeImageUrl ? `${title} 행사 이미지` : "등록된 행사 사진이 없습니다"} fill preload sizes="(max-width: 1100px) 100vw, 1100px" className="object-contain" />
-            {event.representativeImageUrl && <button type="button" onClick={() => setPosterOpen(true)} aria-label={`${title} ${imageLabel} 크게 보기`} className="absolute left-5 top-5 z-30 cursor-zoom-in rounded-full border border-white/30 bg-[#102c22]/80 px-4 py-2 text-sm font-bold text-white shadow-lg backdrop-blur transition hover:bg-[#102c22] focus-visible:outline focus-visible:outline-4 focus-visible:outline-white">
-              {imageLabel} 크게 보기
-            </button>}
+            {posterImage ? <>
+              <Image src={posterImage} alt="" fill sizes="(max-width: 1100px) 100vw, 1100px" className="scale-110 object-cover opacity-30 blur-xl" />
+              <Image src={posterImage} alt={`${title} 행사 이미지`} onError={() => setPosterFailed(true)} fill preload sizes="(max-width: 1100px) 100vw, 1100px" className="object-contain" />
+              <button type="button" onClick={() => setPosterOpen(true)} aria-label={`${title} ${imageLabel} 크게 보기`} className="absolute left-5 top-5 z-30 cursor-zoom-in rounded-full border border-white/30 bg-[#102c22]/80 px-4 py-2 text-sm font-bold text-white shadow-lg backdrop-blur transition hover:bg-[#102c22] focus-visible:outline focus-visible:outline-4 focus-visible:outline-white">
+                {imageLabel} 크게 보기
+              </button>
+            </> : <div aria-hidden="true" className="absolute inset-0 grid place-items-center bg-gradient-to-br from-[#47765c] to-[#163b2e] pb-20 text-white/40"><AppIcon name="calendar" className="size-20 sm:size-24" /></div>}
             <div className="pointer-events-none absolute inset-0 z-20 bg-gradient-to-t from-[#102c22]/90 via-transparent to-transparent" />
             <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 p-7 text-white sm:p-10">
-              <span className="inline-flex rounded-full bg-[#00a94f] px-3 py-1 text-xs font-bold">{event.sportName ? "스포츠 행사" : "이벤트"}</span>
+              <div className="flex flex-wrap gap-2">
+                <span className="inline-flex rounded-full bg-[#008f45] px-3 py-1 text-xs font-bold">{eventCategory(event)}</span>
+                <span className="inline-flex rounded-full bg-white/15 px-3 py-1 text-xs font-bold">{schedule.label}</span>
+              </div>
               <h1 className="mt-4 text-3xl font-bold tracking-[-0.04em] sm:text-4xl">{title}</h1>
             </div>
           </div>
-          {imageCaption && <p className="px-7 pt-4 text-xs leading-6 text-[#68756d] sm:px-10">{imageCaption}</p>}
+          {posterImage && imageCaption && <p className="px-7 pt-4 text-xs leading-6 text-[#68756d] sm:px-10">{imageCaption}</p>}
           <div className="grid gap-10 p-7 sm:p-10 lg:grid-cols-[minmax(0,1fr)_320px]">
             <section>
-              <p className="text-sm font-bold text-[#008f45]">행사 소개</p>
-              <p className="mt-4 whitespace-pre-line text-lg leading-8 text-[#4f5d55]">{event.summary ?? "강원에서 열리는 스포츠 행사입니다."}</p>
-              <div className="mt-10 border-t border-[#e4ebe6] pt-8">
+              {event.summary && <>
+                <h2 className="text-sm font-bold text-[#008f45]">행사 소개</h2>
+                <p className="mt-4 whitespace-pre-line text-lg leading-8 text-[#4f5d55]">{event.summary}</p>
+              </>}
+              <div className={event.summary ? "mt-10 border-t border-[#e4ebe6] pt-8" : undefined}>
                 <h2 className="text-xl font-bold">행사 안내</h2>
                 {participation && <section aria-label="참가 안내" className="mt-5 rounded-2xl border border-[#dce6df] bg-[#f7faf8] p-5">
-                  <p className="inline-flex rounded-full bg-[#e1eee6] px-3 py-1 text-xs font-bold text-[#17673d]">{participation.label}</p>
+                  {!hasEnded && <p className="inline-flex rounded-full bg-[#e1eee6] px-3 py-1 text-xs font-bold text-[#17673d]">{participation.label}</p>}
                   <dl className="mt-5 space-y-4 text-sm leading-6">
                     {([
                       ["참여 종목", participation.guide.programs],
@@ -127,32 +129,30 @@ function EventDetailContent({ eventId }: { eventId: number }) {
                   {participation.guide.note && <p className="mt-4 whitespace-pre-line text-xs leading-6 text-[#68756d]">{participation.guide.note}</p>}
                   <p className="mt-5 border-t border-[#dce6df] pt-4 text-xs leading-6 text-[#68756d]">공식 안내 확인일: {participation.guide.verifiedAt.replaceAll("-", ".")}<br />접수·잔여 인원은 실시간 연동이 아닙니다. 신청 전 공식 홈페이지의 최신 공지를 확인해 주세요.</p>
                 </section>}
-                <p className="mt-3 text-sm leading-7 text-[#6b776f]">행사 일정과 장소를 확인한 뒤 방문해 주세요. 세부 운영 내용은 현장 상황에 따라 변경될 수 있습니다.</p>
+                {!hasEnded && <p className="mt-3 text-sm leading-7 text-[#6b776f]">방문 전 공식 안내에서 최신 운영 정보를 확인해 주세요.</p>}
                 {organizer && <p className="mt-3 text-xs leading-6 text-[#6b776f]">행사 안내 출처: {organizer}</p>}
               </div>
             </section>
             <aside className="h-fit rounded-2xl bg-[#f1f7f3] p-6">
               <h2 className="font-bold">행사 정보</h2>
               <dl className="mt-5 space-y-5 text-sm">
-                <div className="flex gap-3"><AppIcon name="calendar" className="mt-0.5 size-5 shrink-0 text-[#008f45]" /><div><dt className="font-semibold text-[#526058]">일정</dt><dd className="mt-1 text-[#172033]">{formatDate(event.startsAt)} ~ {formatDate(event.endsAt)}</dd></div></div>
+                <div className="flex gap-3"><AppIcon name="calendar" className="mt-0.5 size-5 shrink-0 text-[#008f45]" /><div><dt className="font-semibold text-[#526058]">일정</dt><dd className="mt-1 text-[#172033]">{eventPeriod(event)}</dd></div></div>
                 <div className="flex gap-3"><AppIcon name="mapPin" className="mt-0.5 size-5 shrink-0 text-[#008f45]" /><div><dt className="font-semibold text-[#526058]">장소</dt><dd className="mt-1 leading-6 text-[#172033]">{location}</dd></div></div>
               </dl>
               <SaveActivityButton activityId={event.id} />
-              {calendarHref ? <div className="mt-6"><a href={calendarHref} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#008f45] bg-white px-3 py-3 text-sm font-bold text-[#008f45] transition hover:bg-[#e8f5ed] focus-visible:outline-2 focus-visible:outline-[#008f45]">Google 캘린더에 추가<AppIcon name="calendar" /></a><p className="mt-2 text-xs leading-5 text-[#68756d]">새 창에서 행사 기간을 확인하고 저장해 주세요. 종일 일정으로 입력되며 시간은 변경할 수 있어요.</p></div> : <p className="mt-4 text-xs text-[#68756d]">행사 일정 확인 후 캘린더에 추가할 수 있어요.</p>}
+              {calendarHref ? <div className="mt-6"><a href={calendarHref} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#008f45] bg-white px-3 py-3 text-sm font-bold text-[#008f45] transition hover:bg-[#e8f5ed] focus-visible:outline-2 focus-visible:outline-[#008f45]">Google 캘린더에 추가<AppIcon name="calendar" /></a><p className="mt-2 text-xs leading-5 text-[#68756d]">새 창에서 행사 기간을 확인하고 저장해 주세요. 종일 일정으로 입력되며 시간은 변경할 수 있어요.</p></div> : !hasEnded && <p className="mt-4 text-xs text-[#68756d]">행사 일정 확인 후 캘린더에 추가할 수 있어요.</p>}
               {event.sourceUrl && <a href={event.sourceUrl} target="_blank" rel="noopener noreferrer" className="mt-6 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#008f45] text-sm font-bold text-white transition hover:bg-[#00783a]">공식 안내 보기<AppIcon name="arrowRight" /></a>}
             </aside>
           </div>
         </article>
       </div>
     </main>
-    {posterOpen && (
+    {posterOpen && posterImage && (
       <dialog ref={posterDialogRef} aria-label={`${title} ${imageLabel} 원본 보기`} onCancel={closePoster} onClick={(mouseEvent) => { if (mouseEvent.target === mouseEvent.currentTarget) closePoster(); }} className="fixed inset-0 z-[100] m-0 h-dvh w-screen max-h-none max-w-none cursor-zoom-out bg-black/90 p-3 backdrop:bg-black/60 sm:p-6">
         <div className="relative mx-auto h-full w-full max-w-[1500px] cursor-default" onClick={(mouseEvent) => mouseEvent.stopPropagation()}>
           <Image src={posterImage} alt={`${title} ${imageLabel}`} fill sizes="100vw" className="object-contain" />
           <button type="button" onClick={closePoster} className="absolute right-2 top-2 z-20 cursor-pointer rounded-full border border-white/30 bg-black/75 px-4 py-2 text-sm font-bold text-white shadow-lg backdrop-blur focus-visible:outline focus-visible:outline-2 focus-visible:outline-white sm:right-4 sm:top-4">닫기 ×</button>
-          {typeof posterImage === "string" && (
-            <a href={posterImage} target="_blank" rel="noopener noreferrer" className="absolute bottom-2 left-1/2 z-20 -translate-x-1/2 rounded-full border border-white/30 bg-black/75 px-5 py-2 text-sm font-bold text-white shadow-lg backdrop-blur sm:bottom-4">원본 이미지 열기</a>
-          )}
+          <a href={posterImage} target="_blank" rel="noopener noreferrer" className="absolute bottom-2 left-1/2 z-20 -translate-x-1/2 rounded-full border border-white/30 bg-black/75 px-5 py-2 text-sm font-bold text-white shadow-lg backdrop-blur sm:bottom-4">원본 이미지 열기</a>
         </div>
       </dialog>
     )}
