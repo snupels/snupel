@@ -42,13 +42,33 @@ export function eventSchedule(event: Pick<Event, "startsAt" | "endsAt">, now = D
 }
 
 export function upcomingEvents<T extends Event>(events: T[], now = Date.now()) {
-  return events.filter((event) => eventSchedule(event, now).status !== "ended")
-    .sort((first, second) => compareEvents(first, second, now));
+  const scheduleOrder = { inProgress: 0, upcoming: 1, unknown: 2, ended: 3 };
+  return events.map((event) => ({ event, schedule: eventSchedule(event, now).status }))
+    .filter(({ schedule }) => schedule !== "ended")
+    .sort((first, second) => scheduleOrder[first.schedule] - scheduleOrder[second.schedule]
+      || eventStart(first.event) - eventStart(second.event)
+      || compareEvents(first.event, second.event, now))
+    .map(({ event }) => event);
+}
+
+export function selectFeaturedEvents<T extends Event>(events: T[]) {
+  const dated = events.filter((event) => event.startsAt);
+  const featured = dated.slice(0, 4);
+  const first = featured[0];
+  if (first && featured.every((event) => isSportsEvent(event) === isSportsEvent(first))) {
+    const otherKind = dated.find((event) => isSportsEvent(event) !== isSportsEvent(first));
+    if (otherKind) return [...featured.slice(0, -1), otherKind];
+  }
+  return featured;
 }
 
 function kstTimestamp(value: string | null | undefined) {
   if (!value) return NaN;
   return Date.parse(/[zZ]|[+-]\d{2}:\d{2}$/.test(value) ? value : `${value}+09:00`);
+}
+
+function eventStart(event: Event) {
+  return kstTimestamp(event.startsAt) || Number.MAX_SAFE_INTEGER;
 }
 
 export function eventParticipation(event: Event, now = Date.now()) {
@@ -84,6 +104,5 @@ export function compareEvents(first: Event, second: Event, now = Date.now()) {
   if (sportsOrder) return sportsOrder;
   const rankOrder = (eventParticipation(first, now)?.rank ?? 2) - (eventParticipation(second, now)?.rank ?? 2);
   if (rankOrder) return rankOrder;
-  const timestamp = (event: Event) => kstTimestamp(event.startsAt) || Number.MAX_SAFE_INTEGER;
-  return timestamp(first) - timestamp(second);
+  return eventStart(first) - eventStart(second);
 }

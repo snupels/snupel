@@ -12,7 +12,7 @@ const dependencies = {
   "next/image": ({ src, alt }) => React.createElement("img", { src: src.src ?? src, alt }),
   "next/link": ({ href, children }) => React.createElement("a", { href }, children),
   "@/lib/api/service": {},
-  "@/lib/eventParticipation": {},
+  "@/lib/eventParticipation": { selectFeaturedEvents: () => [] },
   "@/lib/serviceInfo": { SERVICE_INFO: {} },
   "@/lib/api/repository": {},
   "@/lib/passportLevel": {},
@@ -33,7 +33,7 @@ assert.match(markup, /src="\/gangwon.png"/);
 assert.doesNotMatch(markup, /이전 행사|다음 행사|불닭 버닝|마블런|춘천마라톤|서핑타고 강원여행/);
 assert.match(home, /api\.events\.list\(/);
 assert.match(home, /setEvents\(current\)/);
-assert.match(home, /const featuredEvents = events\.filter\(\(event\) => event\.startsAt\)\.slice\(0, 4\)/);
+assert.match(home, /const featuredEvents = selectFeaturedEvents\(events\)/);
 assert.match(home, /href: `\/events\/detail\/\?id=\$\{featured\.id\}`/);
 assert.match(home, /featuredCount > 1/);
 console.log("PASS: the homepage renders a scenic event fallback and features dated public events.");

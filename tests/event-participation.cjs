@@ -13,7 +13,7 @@ function load(file, dependencies = require) {
   return context.exports;
 }
 const dto = load("lib/api/dto.ts");
-const { eventCategory, eventParticipation, eventPeriod, eventSchedule, compareEvents, upcomingEvents } = load("lib/eventParticipation.ts", (name) => name === "./api/dto" ? dto : require(name));
+const { eventCategory, eventParticipation, eventPeriod, eventSchedule, compareEvents, selectFeaturedEvents, upcomingEvents } = load("lib/eventParticipation.ts", (name) => name === "./api/dto" ? dto : require(name));
 const now = Date.parse("2026-09-08T12:00:00+09:00");
 const guide = { mode: "registration", status: "open", verifiedAt: "2026-09-08" };
 const event = (participation = guide, overrides = {}) => ({
@@ -72,6 +72,18 @@ assert.equal(eventCategory({ ...festival, source: null, metadata: { eventType: "
 assert.equal(eventCategory({ ...festival, metadata: { eventType: "sports" } }), "스포츠 행사");
 assert.equal(eventCategory({ ...festival, source: null, metadata: null }), "지역 행사");
 assert.deepEqual(Array.from(upcomingEvents([past, festival, finalDay], now)), [finalDay, festival]);
+
+const ongoing = { ...festival, startsAt: "2026-09-07T00:00:00", endsAt: "2026-09-08T23:59:59" };
+const earlyFestival = { ...festival, startsAt: "2026-09-09T00:00:00" };
+const undated = { ...joinable, startsAt: null, endsAt: null };
+assert.deepEqual(Array.from(upcomingEvents([joinable, undated, earlyFestival, ongoing, past], now)),
+  [ongoing, earlyFestival, joinable, undated]);
+const sportsWeek = [10, 11, 12, 13].map((day) => ({ ...joinable, startsAt: `2026-09-${day}T00:00:00` }));
+const laterFestival = { ...festival, startsAt: "2026-09-15T00:00:00" };
+assert.deepEqual(Array.from(selectFeaturedEvents([...sportsWeek, laterFestival, undated])),
+  [...sportsWeek.slice(0, 3), laterFestival]);
+assert.deepEqual(Array.from(selectFeaturedEvents([ongoing, ...sportsWeek])), [ongoing, ...sportsWeek.slice(0, 3)]);
+assert.deepEqual(Array.from(selectFeaturedEvents([undated])), []);
 
 const cards = source("components/PortalPage.tsx");
 assert.ok(cards.includes("upcomingEvents(events).map"));

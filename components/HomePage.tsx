@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useEffect, useState, type CSSProperties } from "react";
 import { api } from "@/lib/api/service";
 import type { ActivityExploreResponse } from "@/lib/api/dto";
-import { eventCategory, eventPeriod, eventSchedule, upcomingEvents } from "@/lib/eventParticipation";
+import { eventCategory, eventPeriod, eventSchedule, selectFeaturedEvents, upcomingEvents } from "@/lib/eventParticipation";
 import { SERVICE_INFO } from "@/lib/serviceInfo";
 import { ApiError } from "@/lib/api/repository";
 import { passportLevelLabel, resolvePassportLevel } from "@/lib/passportLevel";
@@ -71,7 +71,7 @@ export default function HomePage() {
   const [eventMessage, setEventMessage] = useState("행사를 불러오는 중…");
   const [passportProfile, setPassportProfile] = useState<{ displayName: string; stampCount: number | null; level: string | null; status: "loading" | "guest" | "ready" | "error" }>({ displayName: "", stampCount: null, level: null, status: "loading" });
   const [passportRetry, setPassportRetry] = useState(0);
-  const featuredEvents = events.filter((event) => event.startsAt).slice(0, 4);
+  const featuredEvents = selectFeaturedEvents(events);
   const featuredCount = featuredEvents.length;
   const featured = featuredEvents[heroIndex];
   const featuredImage = featured?.representativeImageUrl;
