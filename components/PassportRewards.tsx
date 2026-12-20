@@ -35,8 +35,8 @@ export function PassportRewards({ stampCount }: { stampCount: number | null }) {
             <h3 className="mt-2 text-2xl font-bold">{reward.title}</h3>
             {reward.previewImage && <>
               <div className="mt-4 flex flex-wrap gap-2 text-xs font-bold"><span className="rounded-full bg-[#d5ae66] px-3 py-1.5 text-[#171d2b]">스탬프 {reward.requiredStamps}개 달성</span><span className="rounded-full border border-[#d5ae66]/40 px-3 py-1.5 text-[#e6c88c]">선착순 {reward.quantity}명</span></div>
-              <button type="button" aria-haspopup="dialog" aria-label="GSP 자체 제작 티셔츠 디자인 크게 보기" onClick={() => setPreviewReward(reward)} className="group relative mt-5 block aspect-[3/2] w-full cursor-zoom-in overflow-hidden rounded-2xl bg-[#d8dce0] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#d5ae66]">
-                <Image src={reward.previewImage} alt="GSP 블랙 티셔츠 앞면·뒷면 디자인" fill sizes="(max-width: 768px) 100vw, 50vw" className="object-contain transition duration-300 motion-safe:group-hover:scale-[1.02]" />
+              <button type="button" aria-haspopup="dialog" aria-label="자체 제작 티셔츠 디자인 크게 보기" onClick={() => setPreviewReward(reward)} className="group relative mt-5 block aspect-[3/2] w-full cursor-zoom-in overflow-hidden rounded-2xl bg-[#d8dce0] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#d5ae66]">
+                <Image src={reward.previewImage} alt="블랙 티셔츠 앞면·뒷면 디자인" fill sizes="(max-width: 768px) 100vw, 50vw" className="object-contain transition duration-300 motion-safe:group-hover:scale-[1.02]" />
                 <span className="absolute bottom-3 right-3 rounded-full bg-[#171d2b]/90 px-4 py-2 text-xs font-bold text-white shadow-lg">디자인 크게 보기 +</span>
               </button>
             </>}

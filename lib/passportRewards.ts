@@ -28,8 +28,8 @@ export const PASSPORT_REWARD_PLANS: PassportRewardPlan[] = [
   {
     id: "gangwon-goods",
     phase: "우리의 여정을 입다",
-    title: "자체 제작 GSP 퍼포먼스 티셔츠",
-    description: "강원에서 쌓은 도전을 일상에서도. 실버톤 GSP 로고와 은은한 등고선 그래픽을 담은 자체 제작 티셔츠입니다.",
+    title: "자체 제작 퍼포먼스 티셔츠",
+    description: "강원에서 쌓은 도전을 일상에서도. 은은한 등고선 그래픽을 담은 자체 제작 티셔츠입니다.",
     details: [
       "스탬프 5개 달성 · 선착순 100명 대상 리워드입니다.",
       "회원당 1회, 신청 접수 완료 순으로 수량이 배정됩니다. 사이즈와 배송 정보를 입력해 신청해 주세요.",

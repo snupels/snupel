@@ -14,7 +14,8 @@ const { PASSPORT_REWARD_PLANS, PASSPORT_REWARD_NOTICE } = moduleValue.exports;
 
 assert.equal(PASSPORT_REWARD_PLANS.length, 2);
 assert.equal(PASSPORT_REWARD_PLANS[0].title, "강원 숙박 할인권");
-assert.match(PASSPORT_REWARD_PLANS[1].title, /자체 제작 GSP.*티셔츠/);
+assert.equal(PASSPORT_REWARD_PLANS[1].title, '자체 제작 퍼포먼스 티셔츠');
+assert.doesNotMatch(JSON.stringify(PASSPORT_REWARD_PLANS[1], (key, value) => key === 'previewImage' ? undefined : value), /GSP/i);
 assert.equal(PASSPORT_REWARD_PLANS[1].requiredStamps, 5);
 assert.equal(PASSPORT_REWARD_PLANS[1].quantity, 100);
 assert.equal(PASSPORT_REWARD_PLANS[1].previewImage, '/rewards/gsp-performance-tee-black.png');
