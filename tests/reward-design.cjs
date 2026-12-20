@@ -33,6 +33,7 @@ test('reward card shows owner-set criteria, real preview and backend claim entry
     assert.match(html,/\/rewards\/gsp-performance-tee-black.png/);
     assert.doesNotMatch(html,/브랜드 협업|남은 수량|교환 완료/);
     assert.match(html,/서버 신청 현황/);
+    assert.doesNotMatch(html.replaceAll(tee.previewImage, ''), /GSP/i);
   }
 });
 test('preview opens a real modal, supports Escape/backdrop/close, restores scroll and focus',()=>{
@@ -54,6 +55,7 @@ test('preview opens a real modal, supports Escape/backdrop/close, restores scrol
   const close=nodes.find(node=>node.props?.['aria-label']==='티셔츠 디자인 닫기'); assert.ok(close.props.autoFocus);
   close.props.onClick(); assert.equal(dismissed,3);
   const picture=nodes.find(node=>node.type===image); assert.equal(picture.props.src,tee.previewImage); assert.match(picture.props.className,/object-contain/);
+  assert.doesNotMatch(nodes.flatMap(node => [node.props?.alt, node.props?.['aria-label'], typeof node.props?.children === 'string' ? node.props.children : '']).filter(Boolean).join(' '), /GSP/i);
   cleanup(); assert.equal(closed,1); assert.equal(body.style.overflow,'auto'); assert.equal(focused,1);
 });
 test('design trigger stays in the rewards page and respects reduced motion',()=>{

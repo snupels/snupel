@@ -39,6 +39,11 @@ button:disabled { cursor: not-allowed; }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
+@keyframes hero-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     scroll-behavior: auto !important;

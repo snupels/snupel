@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useEffect, useState, type CSSProperties } from "react";
 import { api } from "@/lib/api/service";
 import type { ActivityExploreResponse } from "@/lib/api/dto";
-import { eventCategory, eventPeriod, eventSchedule, selectFeaturedEvents, upcomingEvents } from "@/lib/eventParticipation";
+import { eventCategory, eventParticipation, eventPeriod, eventSchedule, isSportsEvent, selectFeaturedEvents, upcomingEvents } from "@/lib/eventParticipation";
 import { SERVICE_INFO } from "@/lib/serviceInfo";
 import { ApiError } from "@/lib/api/repository";
 import { passportLevelLabel, resolvePassportLevel } from "@/lib/passportLevel";
@@ -23,10 +23,10 @@ const categories: Array<{ image?: string; icon?: AppIconName; title: string; des
 
 const evergreenHero = {
   tag: "강원 스포츠 패스포트",
-  title: "강원에서 즐기는 스포츠와 축제",
-  description: "강원의 스포츠 코스와 미션을 찾아보세요. 다가오는 대회와 축제 일정도 한곳에서 확인할 수 있어요.",
+  title: "강원에서 즐기는 스포츠",
+  description: "강원에서 열리는 스포츠 대회와 체험을 찾아보세요.",
   href: "/events/",
-  actionLabel: "강원 행사 일정 보기",
+  actionLabel: "스포츠 행사 일정 보기",
 };
 
 const quickLinks: Array<{ icon: AppIconName; title: string; description: string; href?: string }> = [
@@ -68,26 +68,26 @@ export default function HomePage() {
   const [temperatureRange, setTemperatureRange] = useState("날씨 불러오는 중");
   const [weatherDetail, setWeatherDetail] = useState("날씨 정보 확인 중");
   const [events, setEvents] = useState<ActivityExploreResponse[]>([]);
-  const [failedHeroImage, setFailedHeroImage] = useState<string | null>(null);
+  const [failedHeroImages, setFailedHeroImages] = useState<Set<string>>(() => new Set());
   const [eventMessage, setEventMessage] = useState("행사를 불러오는 중…");
   const [passportProfile, setPassportProfile] = useState<{ displayName: string; stampCount: number | null; level: string | null; status: "loading" | "guest" | "ready" | "error" }>({ displayName: "", stampCount: null, level: null, status: "loading" });
   const [passportRetry, setPassportRetry] = useState(0);
   const featuredEvents = selectFeaturedEvents(events);
   const featuredCount = featuredEvents.length;
-  const featured = featuredEvents[heroIndex];
+  const visibleHeroIndex = featuredCount ? heroIndex % featuredCount : 0;
+  const featured = featuredEvents[visibleHeroIndex];
   const featuredImage = featured?.representativeImageUrl;
   const featuredAttribution = eventPhotoAttribution(featured?.metadata);
-  const eventBackground = featuredImage && featuredImage !== failedHeroImage ? featuredImage : null;
-  const heroBackground = eventBackground ?? heroImage;
   const cropAllowed = !featuredAttribution
     || featuredAttribution.licenseUrl === "https://www.kogl.or.kr/info/licenseType1.do"
     || /^https:\/\/creativecommons\.org\/(?:licenses\/by(?:-sa)?\/|publicdomain\/)/.test(featuredAttribution.licenseUrl);
-  const fullBackground = Boolean(eventBackground && (
-    featured?.metadata?.imageType === "poster" || !cropAllowed
-  ));
+  const eventBackground = featuredImage && !failedHeroImages.has(featuredImage)
+    && featured?.metadata?.imageType === "photo" && cropAllowed ? featuredImage : null;
+  const heroBackground = eventBackground ?? heroImage;
   const eventCards = events.slice(0, 4);
+  const featuredParticipation = featured ? eventParticipation(featured) : null;
   const hero = featured ? {
-    tag: `${eventCategory(featured)} · ${eventSchedule(featured).label}`,
+    tag: `스포츠 행사 · ${featuredParticipation?.label ?? eventSchedule(featured).label}`,
     title: featured.placeName ?? `강원 행사 #${featured.id}`,
     description: featured.summary || featured.address || "행사 일정과 장소를 확인하세요.",
     href: `/events/detail/?id=${featured.id}`,
@@ -191,12 +191,12 @@ export default function HomePage() {
 
   useEffect(() => {
     let active = true;
-    api.events.list({ page: 1, size: 100 })
+    api.events.list({ page: 1, size: 100, sportsOnly: true })
       .then((items) => {
         if (!active) return;
-        const current = upcomingEvents(items);
+        const current = upcomingEvents(items.filter(isSportsEvent));
         setEvents(current);
-        setEventMessage(current.length ? "" : "현재 예정된 행사가 없습니다.");
+        setEventMessage(current.length ? "" : "현재 예정된 스포츠 행사가 없습니다.");
       })
       .catch(() => {
         if (active) setEventMessage("행사를 불러오지 못했습니다. 잠시 후 다시 확인해 주세요.");
@@ -207,10 +207,12 @@ export default function HomePage() {
   return (
     <div className="bg-[#f3f7f4] text-[#172033]">
       <section className="bg-gradient-to-b from-[#e8f0eb] via-[#f3f7f4] to-[#f3f7f4] px-4 pb-14 pt-8 sm:px-6 lg:px-8">
-        <div data-testid="home-hero" className="relative mx-auto min-h-[500px] max-w-[1280px] overflow-hidden rounded-[28px] bg-[#244839] shadow-[0_20px_60px_rgba(21,55,40,0.18)] data-[full-photo=true]:pt-[var(--hero-photo-height)] [--hero-photo-height:clamp(13rem,44vw,21rem)]" data-full-photo={fullBackground}>
-          <div data-testid="home-hero-background" aria-hidden="true" className={`pointer-events-none absolute inset-x-0 top-0 ${fullBackground ? "h-[var(--hero-photo-height)] bg-[#18362a]" : "bottom-0"}`}>
-            <Image key={featured?.id ?? "evergreen"} src={heroBackground} alt="" fill preload={!featured} unoptimized sizes="(max-width: 1280px) 100vw, 1280px" className={fullBackground ? "object-contain" : "object-cover object-[center_38%]"} onError={() => { if (eventBackground) setFailedHeroImage(eventBackground); }} />
-            {!fullBackground && <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(10,35,27,0.84)_0%,rgba(10,35,27,0.65)_76%,rgba(10,35,27,0.40)_100%)]" />}
+        <div data-testid="home-hero" className="relative mx-auto min-h-[500px] max-w-[1280px] overflow-hidden rounded-[28px] bg-[#244839] shadow-[0_20px_60px_rgba(21,55,40,0.18)]">
+          <div data-testid="home-hero-background" aria-hidden="true" className="pointer-events-none absolute inset-0">
+            <Image key={eventBackground ?? "evergreen"} src={heroBackground} alt="" fill preload={!featured} unoptimized sizes="(max-width: 1280px) 100vw, 1280px" className="object-cover object-[center_38%] motion-safe:animate-[hero-fade_260ms_ease-out]" onError={() => {
+              if (eventBackground) setFailedHeroImages((previous) => new Set(previous).add(eventBackground));
+            }} />
+            <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(10,35,27,0.84)_0%,rgba(10,35,27,0.65)_76%,rgba(10,35,27,0.40)_100%)]" />
           </div>
           <div className="relative z-10 grid min-h-[500px] items-center gap-8 p-6 sm:p-10 lg:grid-cols-[190px_minmax(0,1fr)_220px] lg:p-12">
             <aside data-testid="home-weather" className="order-2 rounded-2xl border border-white/60 bg-white/95 p-5 shadow-xl backdrop-blur lg:order-1">
@@ -234,9 +236,9 @@ export default function HomePage() {
             <div className="order-1 max-w-2xl text-white lg:order-2" aria-live="polite">
               <span className="inline-flex rounded-full bg-[#008f45] px-3 py-1 text-xs font-semibold">{hero.tag}</span>
               <div data-testid="home-hero-heading" className="mt-3 flex h-28 items-center gap-3 sm:h-24 sm:gap-4">
-                <h1 className="min-w-0 flex-1 text-[26px] font-bold leading-[1.2] tracking-[-0.04em] sm:text-[32px] xl:text-[40px]">{hero.title}</h1>
+                <h1 className="line-clamp-3 min-w-0 flex-1 text-[26px] font-bold leading-[1.2] tracking-[-0.04em] [overflow-wrap:anywhere] sm:line-clamp-2 sm:text-[32px] xl:text-[40px]">{hero.title}</h1>
               </div>
-              <p className="mt-3 min-h-24 max-w-xl line-clamp-4 text-sm leading-6 text-white/90 sm:min-h-18 sm:line-clamp-3 sm:text-base">{hero.description}</p>
+              <p className="mt-3 h-24 max-w-xl line-clamp-4 text-sm leading-6 text-white/90 sm:h-18 sm:line-clamp-3 sm:text-base">{hero.description}</p>
               {featured && <div className="mt-6 space-y-2 text-sm text-white/90">
                 <p className="flex items-center gap-2"><AppIcon name="calendar" className="size-4" />{eventPeriod(featured)}</p>
                 <p className="flex items-center gap-2"><AppIcon name="mapPin" className="size-4" />{featured.sigun ?? featured.region ?? "강원특별자치도"}</p>
@@ -248,7 +250,7 @@ export default function HomePage() {
               </div>
               {featuredCount > 1 && <div className="mt-4 flex items-center gap-3 text-sm text-white/90">
                 <button type="button" onClick={showPreviousHero} aria-label="이전 행사" className="cursor-pointer rounded-full bg-white/15 p-1.5 transition hover:bg-white/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"><AppIcon name="chevronLeft" /></button>
-                <span className="min-w-9 text-center">{heroIndex + 1} / {featuredCount}</span>
+                <span className="min-w-9 text-center">{visibleHeroIndex + 1} / {featuredCount}</span>
                 <button type="button" onClick={showNextHero} aria-label="다음 행사" className="cursor-pointer rounded-full bg-white/15 p-1.5 transition hover:bg-white/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"><AppIcon name="chevronRight" /></button>
                 <div className="ml-1 flex gap-1.5" aria-label="행사 선택">
                   {featuredEvents.map((event, index) => (
@@ -257,8 +259,8 @@ export default function HomePage() {
                       type="button"
                       onClick={() => setHeroIndex(index)}
                       aria-label={`${index + 1}번째 행사 보기`}
-                      aria-current={heroIndex === index ? "true" : undefined}
-                      className={`h-1.5 cursor-pointer rounded-full transition-all ${heroIndex === index ? "w-6 bg-white" : "w-1.5 bg-white/40 hover:bg-white/70"}`}
+                      aria-current={visibleHeroIndex === index ? "true" : undefined}
+                      className={`h-1.5 cursor-pointer rounded-full transition-all ${visibleHeroIndex === index ? "w-6 bg-white" : "w-1.5 bg-white/40 hover:bg-white/70"}`}
                     />
                   ))}
                 </div>
@@ -315,7 +317,7 @@ export default function HomePage() {
 
       <section className="bg-[#f3f7f4] py-12">
         <div className="mx-auto max-w-[1180px] px-4 sm:px-6">
-          <div className="flex items-center justify-between"><h2 className="text-xl font-bold">강원 행사 일정</h2><Link href="/events/" className="inline-flex items-center gap-1 text-sm font-semibold text-[#008f45]">전체보기<AppIcon name="arrowRight" /></Link></div>
+          <div className="flex items-center justify-between"><h2 className="text-xl font-bold">강원 스포츠 행사</h2><Link href="/events/" className="inline-flex items-center gap-1 text-sm font-semibold text-[#008f45]">전체보기<AppIcon name="arrowRight" /></Link></div>
           {eventCards.length === 0 && <p role="status" className="mt-7 rounded-2xl border border-[#dfe8e2] bg-white p-8 text-center text-sm text-[#6f7a87]">{eventMessage}</p>}
           <div className="mt-7 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {eventCards.map((event) => {

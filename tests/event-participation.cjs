@@ -80,13 +80,15 @@ assert.deepEqual(Array.from(upcomingEvents([joinable, undated, earlyFestival, on
   [ongoing, earlyFestival, joinable, undated]);
 const sportsWeek = [10, 11, 12, 13].map((day) => ({ ...joinable, startsAt: `2026-09-${day}T00:00:00` }));
 const laterFestival = { ...festival, startsAt: "2026-09-15T00:00:00" };
-assert.deepEqual(Array.from(selectFeaturedEvents([...sportsWeek, laterFestival, undated])),
-  [...sportsWeek.slice(0, 3), laterFestival]);
-assert.deepEqual(Array.from(selectFeaturedEvents([ongoing, ...sportsWeek])), [ongoing, ...sportsWeek.slice(0, 3)]);
-assert.deepEqual(Array.from(selectFeaturedEvents([undated])), []);
+assert.deepEqual(Array.from(selectFeaturedEvents([...sportsWeek, laterFestival, undated], now)), sportsWeek);
+assert.deepEqual(Array.from(selectFeaturedEvents([ongoing, ...sportsWeek, past], now)), sportsWeek);
+assert.deepEqual(Array.from(selectFeaturedEvents([undated, laterFestival, past], now)), []);
+assert.deepEqual(Array.from(selectFeaturedEvents([closed, spectator, joinable], now)), [joinable, spectator, closed]);
+assert.equal(dto.eventsExploreQuerySchema.parse({ sportsOnly: true }).sportsOnly, true);
 
 const cards = source("components/PortalPage.tsx");
-assert.ok(cards.includes("upcomingEvents(events).map"));
+assert.ok(cards.includes("upcomingEvents(events.filter(isSportsEvent)).map"));
+assert.ok(cards.includes("sportsOnly: true"));
 assert.ok(cards.includes("secondaryTag: eventSchedule(activity).label"));
 assert.ok(cards.includes("facilityTag: eventParticipation(activity)?.label"));
 const detail = source("components/EventDetailPage.tsx");
