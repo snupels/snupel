@@ -5,8 +5,8 @@ const seoulDay = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" });
 const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-function isSportsEvent(event: Pick<Event, "sportName" | "metadata">) {
-  return Boolean(event.sportName) || event.metadata?.eventType === "sports";
+export function isSportsEvent(event: Pick<Event, "sportName" | "metadata">) {
+  return Boolean(event.sportName?.trim()) || event.metadata?.eventType === "sports";
 }
 
 export function eventCategory(event: Pick<ActivityResponse, "category" | "metadata" | "source" | "sportName">) {
@@ -51,15 +51,20 @@ export function upcomingEvents<T extends Event>(events: T[], now = Date.now()) {
     .map(({ event }) => event);
 }
 
-export function selectFeaturedEvents<T extends Event>(events: T[]) {
-  const dated = events.filter((event) => event.startsAt);
-  const featured = dated.slice(0, 4);
-  const first = featured[0];
-  if (first && featured.every((event) => isSportsEvent(event) === isSportsEvent(first))) {
-    const otherKind = dated.find((event) => isSportsEvent(event) !== isSportsEvent(first));
-    if (otherKind) return [...featured.slice(0, -1), otherKind];
-  }
-  return featured;
+export function selectFeaturedEvents<T extends Event>(events: T[], now = Date.now()) {
+  const featuredRank = (event: T) => {
+    const schedule = eventSchedule(event, now).status;
+    const participation = eventParticipation(event, now);
+    if (participation?.status === "closed") return 4;
+    if (schedule === "inProgress") return 0;
+    if (participation?.status === "registration" || participation?.status === "firstCome") return 1;
+    if (participation?.guide.mode === "spectator") return 3;
+    return 2;
+  };
+  return upcomingEvents(events.filter(isSportsEvent), now)
+    .filter((event) => eventSchedule(event, now).status !== "unknown")
+    .sort((first, second) => featuredRank(first) - featuredRank(second) || eventStart(first) - eventStart(second))
+    .slice(0, 4);
 }
 
 function kstTimestamp(value: string | null | undefined) {

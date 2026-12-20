@@ -6,7 +6,7 @@ import Script from "next/script";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { sportsSearchText, matchesSportsKeyword } from "@/lib/sportsSearch";
-import { eventCategory, eventParticipation, eventPeriod, eventSchedule, upcomingEvents } from "@/lib/eventParticipation";
+import { eventCategory, eventParticipation, eventPeriod, eventSchedule, isSportsEvent, upcomingEvents } from "@/lib/eventParticipation";
 import { api } from "@/lib/api/service";
 import { SERVICE_INFO } from "@/lib/serviceInfo";
 import { missionPresentation } from "@/lib/missionCatalog";
@@ -84,9 +84,9 @@ const configs: Record<PortalPageKey, PageConfig> = {
     sectionDescription: "처음 참여해도 완료 조건을 쉽게 이해할 수 있는 미션입니다.",
   },
   events: {
-    eyebrow: "이벤트 · 축제",
-    title: "스포츠가 축제가 되는 순간",
-    description: "대회, 체험 행사, 지역 축제 일정을 한곳에서 확인하고 참여하세요.",
+    eyebrow: "스포츠 이벤트",
+    title: "강원에서 열리는 스포츠 행사",
+    description: "강원의 스포츠 대회와 체험 일정을 확인하고 다음 도전을 계획해 보세요.",
     icon: "calendar",
     action: { label: "미션과 함께 보기", href: "/missions" },
     stats: [],
@@ -210,8 +210,8 @@ async function loadCards(page: PortalPageKey, dataPage = 1): Promise<PortalCard[
       });
   }
   if (page === "events") {
-    const events = await api.events.list({ page: 1, size: 100 });
-    return upcomingEvents(events).map((activity) => ({
+    const events = await api.events.list({ page: 1, size: 100, sportsOnly: true });
+    return upcomingEvents(events.filter(isSportsEvent)).map((activity) => ({
       image: activity.representativeImageUrl,
       photoAttribution: eventPhotoAttribution(activity.metadata),
       tag: eventCategory(activity),

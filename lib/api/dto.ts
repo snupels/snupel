@@ -343,7 +343,9 @@ export const sportsExploreQuerySchema = z.strictObject({
   page: positiveInt.default(1),
   size: positiveInt.max(100).default(20),
 });
-export const eventsExploreQuerySchema = sportsExploreQuerySchema.omit({ sport: true, theme: true });
+export const eventsExploreQuerySchema = sportsExploreQuerySchema.omit({ sport: true, theme: true }).extend({
+  sportsOnly: z.boolean().optional(),
+});
 export const weatherQuerySchema = z.strictObject({
   latitude: z.number().min(-90).max(90),
   longitude: z.number().min(-180).max(180),

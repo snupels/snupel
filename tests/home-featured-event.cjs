@@ -18,6 +18,7 @@ const dependencies = {
     eventCategory: () => "축제",
     eventPeriod: () => "2027.01.09 ~ 2027.01.31",
     eventSchedule: () => ({ label: "개최 예정" }),
+    eventParticipation: () => null,
   },
   "@/lib/serviceInfo": { SERVICE_INFO: {} },
   "@/lib/api/repository": {},
@@ -34,8 +35,8 @@ vm.runInNewContext(ts.transpileModule(home, {
 }).outputText, context);
 
 const markup = renderToStaticMarkup(React.createElement(context.exports.default));
-assert.match(markup, /강원에서 즐기는 스포츠와 축제/);
-assert.match(markup, /href="\/events\/">강원 행사 일정 보기/);
+assert.match(markup, /강원에서 즐기는 스포츠/);
+assert.match(markup, /href="\/events\/">스포츠 행사 일정 보기/);
 assert.match(markup, /src="\/gangwon.png"/);
 assert.doesNotMatch(markup, /이전 행사|다음 행사|불닭 버닝|마블런|춘천마라톤|서핑타고 강원여행/);
 assert.match(home, /api\.events\.list\(/);
@@ -44,22 +45,21 @@ assert.match(home, /const featuredEvents = selectFeaturedEvents\(events\)/);
 assert.match(home, /href: `\/events\/detail\/\?id=\$\{featured\.id\}`/);
 assert.match(home, /featuredCount > 1/);
 
-for (const [licenseUrl, imageType, full] of [
-  ["https://creativecommons.org/licenses/by-sa/4.0/", "photo", false],
-  ["https://www.kogl.or.kr/info/licenseType3.do", "photo", true],
-  ["https://www.kogl.or.kr/info/licenseType1.do", "poster", true],
+for (const [licenseUrl, imageType, usesPhoto] of [
+  ["https://creativecommons.org/licenses/by-sa/4.0/", "photo", true],
+  ["https://www.kogl.or.kr/info/licenseType3.do", "photo", false],
+  ["https://www.kogl.or.kr/info/licenseType1.do", "poster", false],
 ]) {
   featured = [{
     id: 1, placeName: "강원 행사", representativeImageUrl: "/winter-event.jpg",
     metadata: { imageType, imageAttribution: { licenseUrl } },
   }];
   const slide = renderToStaticMarkup(React.createElement(context.exports.default));
-  assert.match(slide, new RegExp(`data-full-photo="${full}"`));
-  assert.match(slide, /data-testid="home-hero-background"[^>]*aria-hidden="true"[^>]*><img src="\/winter-event.jpg"/);
-  assert.match(slide, full ? /class="object-contain"/ : /class="object-cover object-\[center_38%\]"/);
-  assert.equal(slide.includes("bg-[linear-gradient(90deg"), !full);
-  assert.match(slide, /행사·사진 정보 보기/);
-  assert.doesNotMatch(slide, /<figure|<figcaption/);
+  assert.doesNotMatch(slide, /data-full-photo|--hero-photo-height|<figure|<figcaption/);
+  assert.match(slide, /data-testid="home-hero-background"[^>]*aria-hidden="true"[^>]*class="pointer-events-none absolute inset-0"/);
+  assert.match(slide, usesPhoto ? /src="\/winter-event.jpg"/ : /src="\/gangwon.png"/);
+  assert.match(slide, /class="object-cover object-\[center_38%\]/);
+  assert.match(slide, usesPhoto ? /행사·사진 정보 보기/ : /행사 자세히 보기/);
 }
 assert.match(home, /showAttribution=\{false\}/);
 console.log("PASS: event photos stay in the hero background and attribution stays in event details.");
