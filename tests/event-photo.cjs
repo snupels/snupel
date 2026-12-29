@@ -13,7 +13,10 @@ let photoProps;
 const context = {
   exports: {},
   require(id) {
-    if (id === "react") return { useState: () => [failedSource, (value) => { failedSource = value; }] };
+    if (id === "react") return { useState: (initial) => {
+      const value = failedSource ?? (typeof initial === "function" ? initial() : initial);
+      return [value, (update) => { failedSource = typeof update === "function" ? update(value) : update; }];
+    } };
     if (id === "./AppIcon") return { AppIcon: () => null };
     if (id === "next/image") return (props) => {
       photoProps = props;
@@ -62,12 +65,33 @@ assert.match(fallback, /사진을 불러오지 못했습니다/);
 assert.doesNotMatch(fallback, /<img|<figcaption/);
 assert.match(render({ src: "https://sportspassport.kr/images/replacement.jpg" }), /<img/);
 
+vm.runInNewContext(ts.transpileModule(source("components/EventCover.tsx"), {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
+}).outputText, context);
+const { EventCover, eventCover } = context.exports;
+const official = { url: image, sourceUrl: "https://example.com/event", credit: "주최 측", caption: "공식 행사 장면", kind: "photo" };
+assert.equal(eventCover({ eventCover: official })?.url, image);
+assert.equal(eventCover({ eventCover: { ...official, url: "javascript:alert(1)" } }), null);
+failedSource = undefined;
+const coverMarkup = () => renderToStaticMarkup(React.createElement(EventCover, {
+  src: image, fallbackSrc: "https://example.com/poster.jpg", alt: "공식 행사 장면",
+  fallbackAlt: "포스터", sizes: "25vw",
+}));
+assert.match(coverMarkup(), /data-testid="event-cover"[^>]*aspect-\[8\/5\]/);
+assert.equal(photoProps.className, "object-cover");
+photoProps.onError();
+assert.match(coverMarkup(), /alt="포스터"/);
+photoProps.onError();
+assert.doesNotMatch(coverMarkup(), /<img/);
+
 const listing = source("components/PortalPage.tsx");
 assert.match(listing, /creditHref: `\$\{card.href\}#\$\{EVENT_PHOTO_CREDIT_ID\}`/);
 assert.match(listing, /<Link href=\{photo.creditHref\} aria-label=\{photoLabel\} title=\{photoLabel\}/);
-assert.match(listing, /<EventPhoto[^\n]*showAttribution=\{false\}/);
+assert.match(listing, /<EventCover/);
+assert.match(source("components/HomePage.tsx"), /<EventCover/);
 const detail = source("components/EventDetailPage.tsx");
-assert.equal((detail.match(/creditId=\{EVENT_PHOTO_CREDIT_ID\}/g) ?? []).length, 1);
+assert.match(detail, /creditId=\{cover \? undefined : EVENT_PHOTO_CREDIT_ID\}/);
+assert.match(detail, /cover && <p id=\{EVENT_PHOTO_CREDIT_ID\}/);
 assert.match(detail, /photoAttribution \? <EventPhoto[^\n]*sizes="100vw"/);
 assert.match(detail, /document\.getElementById\(EVENT_PHOTO_CREDIT_ID\)\?\.scrollIntoView\(\)/);
 console.log("PASS: original photos retain a broken-image fallback, with full attribution and a unique anchor on details only.");

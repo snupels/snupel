@@ -9,6 +9,7 @@ import type { ActivityResponse } from "@/lib/api/dto";
 import { AppIcon } from "./AppIcon";
 import { SaveActivityButton } from "./SaveActivityButton";
 import { EVENT_PHOTO_CREDIT_ID, EventPhoto, eventPhotoAttribution } from "./EventPhoto";
+import { eventCover } from "./EventCover";
 import { eventCategory, eventParticipation, eventPeriod, eventSchedule } from "@/lib/eventParticipation";
 import { googleCalendarHref } from "@/lib/eventCalendar";
 
@@ -81,14 +82,16 @@ function EventDetailContent({ eventId }: { eventId: number }) {
 
   const title = event.placeName ?? `강원 행사 #${event.id}`;
   const location = event.address ?? event.sigun ?? event.region ?? "강원특별자치도";
-  const posterImage = posterFailed ? null : event.representativeImageUrl;
+  const cover = eventCover(event.metadata);
+  const posterImage = posterFailed ? null : event.representativeImageUrl ?? cover?.url;
   const photoAttribution = eventPhotoAttribution(event.metadata);
   const schedule = eventSchedule(event);
   const hasEnded = schedule.status === "ended";
   const participation = eventParticipation(event);
   const organizer = typeof event.metadata?.officialSource === "string" ? event.metadata.officialSource : null;
-  const imageCaption = typeof event.metadata?.imageCaption === "string" ? event.metadata.imageCaption : null;
-  const imageLabel = event.metadata?.imageType === "photo" ? "행사 사진" : "포스터";
+  const imageCaption = typeof event.metadata?.imageCaption === "string" ? event.metadata.imageCaption : cover?.caption;
+  const imageType = event.representativeImageUrl ? event.metadata?.imageType : cover?.kind;
+  const imageLabel = imageType === "photo" ? "행사 사진" : "포스터";
   const closePoster = () => setPosterOpen(false);
   const calendarHref = hasEnded ? null : googleCalendarHref(event);
   const heading = <>
@@ -110,7 +113,7 @@ function EventDetailContent({ eventId }: { eventId: number }) {
         <article className="mt-6 overflow-hidden rounded-[28px] border border-[#dce6df] bg-white shadow-[0_18px_55px_rgba(23,58,45,0.12)]">
           {posterImage && photoAttribution ? <>
             <div className="flex flex-wrap items-end justify-between gap-4 bg-[#173a2d] p-7 text-white sm:p-10"><div>{heading}</div>{zoomButton}</div>
-            <EventPhoto src={posterImage} title={title} attribution={photoAttribution} caption={imageCaption} creditId={EVENT_PHOTO_CREDIT_ID} sizes="(max-width: 1100px) 100vw, 1100px" frameClassName="h-[clamp(240px,52vw,560px)]" onError={() => setPosterFailed(true)} />
+            <EventPhoto src={posterImage} title={title} attribution={photoAttribution} caption={imageCaption} creditId={cover ? undefined : EVENT_PHOTO_CREDIT_ID} sizes="(max-width: 1100px) 100vw, 1100px" frameClassName="h-[clamp(240px,52vw,560px)]" onError={() => setPosterFailed(true)} />
           </> : <div className="relative aspect-[16/8] min-h-[320px] overflow-hidden bg-[#102019]">
             {posterImage ? <>
               <Image src={posterImage} alt="" fill sizes="(max-width: 1100px) 100vw, 1100px" className="scale-110 object-cover opacity-30 blur-xl" />
@@ -121,6 +124,10 @@ function EventDetailContent({ eventId }: { eventId: number }) {
             <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 p-7 text-white sm:p-10">{heading}</div>
           </div>}
           {posterImage && !photoAttribution && imageCaption && <p className="px-7 pt-4 text-xs leading-6 text-[#68756d] sm:px-10">{imageCaption}</p>}
+          {cover && <p id={EVENT_PHOTO_CREDIT_ID} className="scroll-mt-20 px-7 pt-4 text-xs leading-6 text-[#40584a] sm:px-10">
+            {cover.caption} · <a href={cover.sourceUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">{cover.credit}</a>
+            {cover.license && cover.licenseUrl && <> · <a href={cover.licenseUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">{cover.license}</a></>}
+          </p>}
           <div className="grid gap-10 p-7 sm:p-10 lg:grid-cols-[minmax(0,1fr)_320px]">
             <section>
               {event.summary && <>
