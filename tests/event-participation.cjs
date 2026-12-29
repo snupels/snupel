@@ -13,7 +13,7 @@ function load(file, dependencies = require) {
   return context.exports;
 }
 const dto = load("lib/api/dto.ts");
-const { eventCategory, eventParticipation, eventPeriod, eventSchedule, compareEvents, homeEventHighlight, selectFeaturedEvents, upcomingEvents } = load("lib/eventParticipation.ts", (name) => name === "./api/dto" ? dto : require(name));
+const { eventCategory, eventParticipation, eventPeriod, eventSchedule, compareEvents, homeEventHighlight, isHomeSportsEvent, isSportsEvent, selectFeaturedEvents, upcomingEvents } = load("lib/eventParticipation.ts", (name) => name === "./api/dto" ? dto : require(name));
 const now = Date.parse("2026-09-08T12:00:00+09:00");
 const guide = { mode: "registration", status: "open", verifiedAt: "2026-09-08" };
 const event = (participation = guide, overrides = {}) => ({
@@ -80,21 +80,25 @@ assert.deepEqual(Array.from(upcomingEvents([joinable, undated, earlyFestival, on
   [ongoing, earlyFestival, joinable, undated]);
 const sportsWeek = [10, 11, 12, 13].map((day) => ({ ...joinable, startsAt: `2026-09-${day}T00:00:00` }));
 const laterFestival = { ...festival, startsAt: "2026-09-15T00:00:00" };
-assert.deepEqual(Array.from(selectFeaturedEvents([...sportsWeek, laterFestival, undated], now)), sportsWeek);
-assert.deepEqual(Array.from(selectFeaturedEvents([ongoing, ...sportsWeek, past], now)), sportsWeek);
+assert.deepEqual(Array.from(selectFeaturedEvents([...sportsWeek, laterFestival, undated], now)), sportsWeek.slice(0, 3));
+assert.deepEqual(Array.from(selectFeaturedEvents([ongoing, ...sportsWeek, past], now)), sportsWeek.slice(0, 3));
 assert.deepEqual(Array.from(selectFeaturedEvents([undated, laterFestival, past], now)), []);
 assert.deepEqual(Array.from(selectFeaturedEvents([closed, spectator, joinable], now)), [joinable, spectator, closed]);
 const requested = [
   ["official-2027-taebaek-snow-trail", "2027-01-24", "태백 스노우 트레일런"],
   ["official-2027-daegwallyeong-winter-marathon", "2027-01-31", "평창 대관령 알몸 마라톤"],
   ["official-2027-daegwallyeong-winter-trail", "2027-01-30", "대관령 겨울 트레일런·트레킹"],
-  ["1882134", "2027-01-16", "철원 한탄강 얼음트레킹 축제"],
 ].map(([externalId, day, title]) => ({ ...joinable, externalId, startsAt: day + "T00:00:00", endsAt: day + "T23:59:59", title }));
 const winterNow = Date.parse("2026-12-29T12:00:00+09:00");
-assert.deepEqual(Array.from(selectFeaturedEvents([joinable, ...requested.toReversed()], winterNow)), requested);
+const iceFestival = { ...joinable, externalId: "1882134", startsAt: "2027-01-16T00:00:00", endsAt: "2027-02-14T23:59:59" };
+assert.deepEqual(Array.from(selectFeaturedEvents([iceFestival, ...requested.toReversed()], winterNow)), requested);
+assert.deepEqual(Array.from(selectFeaturedEvents([iceFestival], winterNow)), []);
+assert.equal(isHomeSportsEvent(iceFestival), false);
+assert.equal(isSportsEvent(iceFestival), true);
+assert.deepEqual(Array.from(upcomingEvents([iceFestival], winterNow)), [iceFestival]);
 for (const entry of requested) assert.equal(homeEventHighlight(entry)?.title, entry.title);
-assert.equal(homeEventHighlight({ ...requested[3], startsAt: "2028-01-16T00:00:00" }), undefined);
-assert.deepEqual(Array.from(selectFeaturedEvents(requested, Date.parse("2027-01-25T00:00:00+09:00"))), requested.slice(1, 3));
+assert.equal(homeEventHighlight({ ...requested[0], startsAt: "2028-01-24T00:00:00" }), undefined);
+assert.deepEqual(Array.from(selectFeaturedEvents([iceFestival, ...requested], Date.parse("2027-01-25T00:00:00+09:00"))), requested.slice(1));
 assert.equal(dto.eventsExploreQuerySchema.parse({ sportsOnly: true }).sportsOnly, true);
 
 const cards = source("components/PortalPage.tsx");
