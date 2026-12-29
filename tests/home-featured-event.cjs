@@ -25,6 +25,7 @@ const dependencies = {
   "@/lib/passportLevel": {},
   "./AppIcon": { AppIcon: () => null },
   "./EventPhoto": { eventPhotoAttribution: (metadata) => metadata?.imageAttribution },
+  "./EventCover": { eventCover: () => null, EventCover: () => null },
 };
 const context = {
   exports: {},
@@ -61,5 +62,5 @@ for (const [licenseUrl, imageType, usesPhoto] of [
   assert.match(slide, /class="object-cover object-\[center_38%\]/);
   assert.match(slide, usesPhoto ? /행사·사진 정보 보기/ : /행사 자세히 보기/);
 }
-assert.match(home, /showAttribution=\{false\}/);
+assert.match(home, /<EventCover/);
 console.log("PASS: event photos stay in the hero background and attribution stays in event details.");

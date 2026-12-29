@@ -10,7 +10,8 @@ import { SERVICE_INFO } from "@/lib/serviceInfo";
 import { ApiError } from "@/lib/api/repository";
 import { passportLevelLabel, resolvePassportLevel } from "@/lib/passportLevel";
 import { AppIcon, type AppIconName } from "./AppIcon";
-import { EVENT_PHOTO_CREDIT_ID, EventPhoto, eventPhotoAttribution } from "./EventPhoto";
+import { EVENT_PHOTO_CREDIT_ID, eventPhotoAttribution } from "./EventPhoto";
+import { EventCover, eventCover } from "./EventCover";
 import heroImage from "@/imports/LandingPage/a0d5da596bc83d9effc7a18d6702727ac6b06d43.png";
 
 const categories: Array<{ image?: string; icon?: AppIconName; title: string; description: string; filter: string; color: string; tint: string }> = [
@@ -76,13 +77,15 @@ export default function HomePage() {
   const featuredCount = featuredEvents.length;
   const visibleHeroIndex = featuredCount ? heroIndex % featuredCount : 0;
   const featured = featuredEvents[visibleHeroIndex];
-  const featuredImage = featured?.representativeImageUrl;
+  const featuredCover = eventCover(featured?.metadata);
+  const featuredImage = featuredCover?.kind === "photo" ? featuredCover.url : featured?.representativeImageUrl;
   const featuredAttribution = eventPhotoAttribution(featured?.metadata);
   const cropAllowed = !featuredAttribution
     || featuredAttribution.licenseUrl === "https://www.kogl.or.kr/info/licenseType1.do"
     || /^https:\/\/creativecommons\.org\/(?:licenses\/by(?:-sa)?\/|publicdomain\/)/.test(featuredAttribution.licenseUrl);
   const eventBackground = featuredImage && !failedHeroImages.has(featuredImage)
-    && featured?.metadata?.imageType === "photo" && cropAllowed ? featuredImage : null;
+    && (featuredCover?.kind === "photo" || (featured?.metadata?.imageType === "photo" && cropAllowed))
+    ? featuredImage : null;
   const heroBackground = eventBackground ?? heroImage;
   const eventCards = events.slice(0, 4);
   const featuredParticipation = featured ? eventParticipation(featured) : null;
@@ -91,7 +94,7 @@ export default function HomePage() {
     title: featured.placeName ?? `강원 행사 #${featured.id}`,
     description: featured.summary || featured.address || "행사 일정과 장소를 확인하세요.",
     href: `/events/detail/?id=${featured.id}`,
-    actionLabel: eventBackground && featuredAttribution ? "행사·사진 정보 보기" : "행사 자세히 보기",
+    actionLabel: eventBackground && (featuredCover || featuredAttribution) ? "행사·사진 정보 보기" : "행사 자세히 보기",
   } : evergreenHero;
   const weatherRegion = gangwonWeatherRegions[weatherRegionIndex];
   const showPreviousHero = () => setHeroIndex((current) => (current - 1 + featuredCount) % featuredCount);
@@ -325,16 +328,14 @@ export default function HomePage() {
               const eventHref = `/events/detail/?id=${event.id}`;
               const image = event.representativeImageUrl;
               const photoAttribution = image ? eventPhotoAttribution(event.metadata) : null;
+              const cover = eventCover(event.metadata);
               const sizes = "(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw";
               return <article key={event.id} className="group h-full overflow-hidden rounded-2xl border border-[#e0e7e2] bg-white shadow-sm transition hover:shadow-lg focus-within:ring-2 focus-within:ring-[#008f45]">
-                  {photoAttribution && image ? <Link href={`${eventHref}#${EVENT_PHOTO_CREDIT_ID}`} aria-label={`${title} 사진 출처 보기`} title="사진 출처 보기" className="block focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#008f45]">
-                    <EventPhoto src={image} title={title} attribution={photoAttribution} showAttribution={false} sizes={sizes} frameClassName="aspect-[4/2.35]" />
-                  </Link> : <div className="relative aspect-[4/2.35] overflow-hidden bg-[#e6eee9]">
-                    {image ? <Image src={image} alt="" fill sizes={sizes} className="object-cover transition duration-300 group-hover:scale-105" /> : <AppIcon name="calendar" className="absolute inset-0 m-auto size-10 text-[#788f80]" />}
-                    <span className="absolute left-3 top-3 rounded-md bg-white/95 px-2 py-1 text-xs font-semibold">{eventCategory(event)}</span>
-                  </div>}
+                  <Link href={cover || photoAttribution ? `${eventHref}#${EVENT_PHOTO_CREDIT_ID}` : eventHref} aria-label={cover || photoAttribution ? `${title} 사진 출처 보기` : `${title} 자세히 보기`} className="block focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#008f45]">
+                    <EventCover src={cover?.url ?? image} fallbackSrc={cover ? image : null} alt="" sizes={sizes} />
+                  </Link>
                   <div className="p-4">
-                    {photoAttribution && <p className="mb-1 text-xs font-semibold text-[#526a5b]">{eventCategory(event)}</p>}
+                    <p className="mb-1 text-xs font-semibold text-[#526a5b]">{eventCategory(event)}</p>
                     <h3 className="font-bold"><Link href={eventHref} className="rounded hover:text-[#008f45] hover:underline focus-visible:outline-2 focus-visible:outline-[#008f45]">{title}</Link></h3>
                     <p className="mt-2 flex items-center gap-1.5 text-xs text-[#6d7884]"><AppIcon name="calendar" />{eventPeriod(event)}</p>
                     <p className="mt-2 flex items-center gap-1.5 text-xs font-medium text-[#008f45]"><AppIcon name={event.hasMission ? "award" : "mapPin"} />{event.hasMission ? "패스포트 미션 참여 가능" : event.sigun ?? event.region ?? "강원특별자치도"}</p>

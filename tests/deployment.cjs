@@ -4,7 +4,7 @@ const { readFileSync } = require('node:fs');
 const { test } = require('node:test');
 const workflow = readFileSync('.github/workflows/deploy.yml', 'utf8');
 const nextConfig = readFileSync('next.config.ts', 'utf8');
-const headers = readFileSync('public/_headers', 'utf8');
+const headers = readFileSync('public/_headers', 'utf8').replace(/\r\n/g, '\n');
 const wrangler = JSON.parse(readFileSync('wrangler.jsonc', 'utf8').replace(/^\s*\/\/.*$/gm, ''));
 const step = name => workflow.indexOf(`- name: ${name}`);
 
