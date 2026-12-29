@@ -41,6 +41,7 @@ assert.match(markup, /href="\/events\/"[^>]*>스포츠 행사 일정 보기/);
 assert.match(markup, /src="\/gangwon.png"/);
 assert.doesNotMatch(markup, /이전 행사|다음 행사|불닭 버닝|마블런|춘천마라톤|서핑타고 강원여행/);
 assert.match(home, /api\.events\.list\(/);
+assert.match(home, /items\.filter\(isHomeSportsEvent\)/);
 assert.match(home, /setEvents\(current\)/);
 assert.match(home, /const featuredEvents = selectFeaturedEvents\(events\)/);
 assert.match(home, /href: `\/events\/detail\/\?id=\$\{featured\.id\}`/);

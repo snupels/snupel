@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useEffect, useState, type CSSProperties } from "react";
 import { api } from "@/lib/api/service";
 import type { ActivityExploreResponse } from "@/lib/api/dto";
-import { eventCategory, eventPeriod, eventSchedule, homeEventHighlight, isSportsEvent, selectFeaturedEvents, upcomingEvents } from "@/lib/eventParticipation";
+import { eventCategory, eventPeriod, eventSchedule, homeEventHighlight, isHomeSportsEvent, selectFeaturedEvents, upcomingEvents } from "@/lib/eventParticipation";
 import { SERVICE_INFO } from "@/lib/serviceInfo";
 import { ApiError } from "@/lib/api/repository";
 import { passportLevelLabel, resolvePassportLevel } from "@/lib/passportLevel";
@@ -199,7 +199,7 @@ export default function HomePage() {
     api.events.list({ page: 1, size: 100, sportsOnly: true })
       .then((items) => {
         if (!active) return;
-        const current = upcomingEvents(items.filter(isSportsEvent));
+        const current = upcomingEvents(items.filter(isHomeSportsEvent));
         setEvents(current);
         setEventMessage(current.length ? "" : "현재 예정된 스포츠 행사가 없습니다.");
       })

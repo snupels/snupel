@@ -70,15 +70,14 @@ const homeEventHighlights = [
     description: "하늘목장에서 달리는 5K·11K와 선자령을 걷는 트레킹",
     location: "대관령 하늘목장", color: "#213c32",
   },
-  {
-    externalId: "1882134", start: "2027-01-16",
-    title: "철원 한탄강 얼음트레킹 축제", type: "겨울 트레킹 축제",
-    description: "한탄강 물윗길을 따라 빙벽과 겨울 협곡을 만나는 트레킹",
-    location: "철원 한탄강 물윗길", color: "#203a57",
-  },
 ];
 
 type FeaturedEvent = Event & { externalId?: string | null };
+
+export function isHomeSportsEvent(event: Pick<FeaturedEvent, "metadata" | "sportName" | "externalId">) {
+  // Keep the Cheorwon ice trekking festival available on the events page only.
+  return event.externalId !== "1882134" && isSportsEvent(event);
+}
 
 function highlightIndex(event: Pick<FeaturedEvent, "externalId" | "startsAt">) {
   return homeEventHighlights.findIndex(({ externalId, start }) =>
@@ -99,7 +98,7 @@ export function selectFeaturedEvents<T extends FeaturedEvent>(events: T[], now =
     if (participation?.guide.mode === "spectator") return 3;
     return 2;
   };
-  return upcomingEvents(events.filter(isSportsEvent), now)
+  return upcomingEvents(events.filter(isHomeSportsEvent), now)
     .filter((event) => eventSchedule(event, now).status !== "unknown")
     .sort((first, second) => {
       const firstHighlight = highlightIndex(first);
@@ -111,7 +110,7 @@ export function selectFeaturedEvents<T extends FeaturedEvent>(events: T[], now =
       }
       return featuredRank(first) - featuredRank(second) || eventStart(first) - eventStart(second);
     })
-    .slice(0, 4);
+    .slice(0, 3);
 }
 
 function kstTimestamp(value: string | null | undefined) {
