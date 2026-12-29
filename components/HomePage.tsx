@@ -86,8 +86,10 @@ export default function HomePage() {
   const featuredImageKind = officialCover?.kind ?? featured?.metadata?.imageType;
   const photoCredit = officialCover?.sourceUrl
     ?? (featuredImage && featuredAttribution ? featuredAttribution.sourceUrl : undefined);
-  const useFullImage = featuredImageKind === "poster" || (!officialCover && featuredAttribution &&
-    /licenseType[34]\.do$/.test(featuredAttribution.licenseUrl));
+  const featuredLicense = officialCover?.licenseUrl ?? (officialCover ? undefined : featuredAttribution?.licenseUrl);
+  const preserveImageFrame = /licenseType[34]\.do$/.test(featuredLicense ?? "");
+  const heroBackdrop = featured ? featuredImage : heroImage;
+  const heroColor = highlight?.color ?? "#244839";
   const eventCards = events.slice(0, 4);
   const hero = featured ? {
     tag: highlight?.type ?? eventSchedule(featured).label,
@@ -211,12 +213,18 @@ export default function HomePage() {
     <div className="bg-[#f3f7f4] text-[#172033]">
       <section className="bg-gradient-to-b from-[#e8f0eb] via-[#f3f7f4] to-[#f3f7f4] px-4 pb-14 pt-8 sm:px-6 lg:px-8">
         <div data-testid="home-hero" className="relative mx-auto min-h-[500px] max-w-[1280px] overflow-hidden rounded-[28px] bg-[#244839] shadow-[0_20px_60px_rgba(21,55,40,0.18)] motion-safe:transition-colors motion-safe:duration-300"
-          style={featured ? { backgroundColor: highlight?.color ?? "#244839" } : undefined}>
-          {!featured && <div data-testid="home-hero-background" aria-hidden="true" className="pointer-events-none absolute inset-0">
-            <Image src={heroImage} alt="" fill preload unoptimized sizes="(max-width: 1280px) 100vw, 1280px" className="object-cover object-[center_38%]" />
-            <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(10,35,27,0.84)_0%,rgba(10,35,27,0.65)_76%,rgba(10,35,27,0.40)_100%)]" />
+          style={{ "--hero-color": heroColor, backgroundColor: heroColor } as CSSProperties}>
+          {heroBackdrop && <div data-testid="home-hero-background" aria-hidden="true" className="pointer-events-none absolute inset-0">
+            <div className="absolute inset-x-0 top-0 h-full max-h-[26rem] sm:max-h-[32rem] lg:max-h-none">
+              <Image key={featuredImage ?? "gangwon"} src={heroBackdrop} alt="" fill preload={!featured} unoptimized
+                sizes="(max-width: 1280px) 100vw, 1280px"
+                className={`motion-safe:animate-[hero-fade_260ms_ease-out] ${preserveImageFrame ? "object-contain" : featuredImageKind === "poster" ? "object-cover object-[center_24%]" : "object-cover object-[center_40%]"}`}
+                onError={() => { if (featuredImage) setFailedHeroImages((previous) => new Set(previous).add(featuredImage)); }} />
+              <div className="absolute inset-0 bg-linear-to-b from-black/10 via-black/60 via-[42%] to-black/90 lg:via-black/55 lg:to-black/85" />
+              <div className="absolute inset-x-0 bottom-0 h-16 bg-linear-to-b from-transparent to-(--hero-color) lg:hidden" />
+            </div>
           </div>}
-          <div className="relative z-10 grid min-h-[500px] items-center gap-5 p-5 sm:gap-6 sm:p-8 lg:grid-cols-[160px_minmax(0,1fr)_180px] xl:grid-cols-[180px_minmax(0,1fr)_200px] xl:p-10">
+          <div className="relative z-10 grid min-h-[500px] items-center gap-5 px-5 pt-28 pb-10 sm:gap-6 sm:px-8 sm:pt-32 lg:grid-cols-[160px_minmax(0,1fr)_180px] lg:p-8 xl:grid-cols-[180px_minmax(0,1fr)_200px] xl:p-10">
             <aside data-testid="home-weather" className="order-2 rounded-2xl border border-white/60 bg-white/95 p-5 shadow-xl backdrop-blur lg:order-1">
               <div className="flex items-center justify-between gap-2">
                 <button type="button" onClick={() => changeWeatherRegion(-1)} aria-label="이전 지역 날씨" className="cursor-pointer rounded-full p-1 text-[#687385] transition hover:bg-[#edf3ef] hover:text-[#008f45]"><AppIcon name="chevronLeft" className="size-4" /></button>
@@ -235,27 +243,11 @@ export default function HomePage() {
               {weatherFailed && <button type="button" onClick={() => { setWeatherLoading(true); setWeatherFailed(false); setTemperatureRange("날씨 불러오는 중"); setWeatherRetry(value => value + 1); }} className="mt-2 cursor-pointer text-xs font-semibold text-[#007a3d] underline">날씨 다시 불러오기</button>}
             </aside>
 
-            <div className="order-1 min-w-0 text-white lg:order-2">
-              <div className={featured ? "grid items-center gap-4 sm:grid-cols-2" : undefined}>
-                {featured && <figure className="min-w-0">
-                  <Link href={hero.href} aria-label={`${hero.title} 자세히 보기`} data-testid="home-hero-event-image"
-                    className="relative block aspect-[3/2] w-full overflow-hidden rounded-2xl bg-black/20 ring-1 ring-inset ring-white/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
-                    {featuredImage ? <Image key={featuredImage} src={featuredImage} alt={officialCover?.caption ?? `${hero.title} 대표 이미지`}
-                      fill unoptimized loading="eager" sizes="(max-width: 639px) 90vw, (max-width: 1023px) 45vw, 32vw"
-                      className={`motion-safe:animate-[hero-fade_260ms_ease-out] ${useFullImage ? "object-contain" : "object-cover"}`}
-                      onError={() => setFailedHeroImages((previous) => new Set(previous).add(featuredImage))}
-                    /> : <span className="absolute inset-0 grid place-items-center"><AppIcon name="calendar" className="size-12 text-white/45" /></span>}
-                  </Link>
-                  <figcaption className="mt-2 h-5 truncate text-xs leading-5 text-white/85">
-                    {photoCredit && <a href={photoCredit} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
-                      {officialCover?.caption ?? "행사 이미지 출처"}
-                    </a>}
-                  </figcaption>
-                </figure>}
+            <div className="order-1 min-w-0 text-white [text-shadow:0_1px_10px_rgba(0,0,0,0.55)] lg:order-2 lg:self-end">
                 <div aria-live="polite" className="min-w-0">
-                  <span className="inline-flex items-center rounded-full bg-white/15 px-3 py-1 text-xs font-semibold">{hero.tag}</span>
+                  <span className="inline-flex items-center rounded-full bg-black/50 px-3 py-1 text-xs font-semibold ring-1 ring-white/20">{hero.tag}</span>
                   <div data-testid="home-hero-heading" className="mt-2 flex h-[6.25rem] items-center">
-                    <h1 className="line-clamp-3 min-w-0 text-[24px] font-bold leading-[1.16] tracking-[-0.04em] [word-break:keep-all] [overflow-wrap:anywhere] sm:text-[26px] xl:text-[28px]">{hero.title}</h1>
+                    <h1 className="line-clamp-2 min-w-0 text-[29px] font-bold leading-[1.12] tracking-[-0.04em] [word-break:keep-all] [overflow-wrap:anywhere] sm:text-[38px] xl:text-[42px]">{hero.title}</h1>
                   </div>
                   <p className="mt-1 h-[3.75rem] max-w-xl line-clamp-3 text-sm leading-5 text-white/90">{hero.description}</p>
                   {featured && <div className="mt-3 space-y-1.5 text-sm text-white/90">
@@ -267,8 +259,12 @@ export default function HomePage() {
                       {hero.actionLabel}<AppIcon name="arrowRight" />
                     </Link>
                   </div>
+                  {featured && <p className="mt-2 h-5 truncate text-xs leading-5 text-white/90">
+                    {photoCredit && <a href={photoCredit} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-white">
+                      {officialCover?.caption ?? "행사 이미지 출처"}
+                    </a>}
+                  </p>}
                 </div>
-              </div>
               {featuredCount > 1 && <div className="mt-4 flex items-center justify-center gap-3 text-sm text-white/90">
                 <button type="button" onClick={showPreviousHero} aria-label="이전 행사" className="cursor-pointer rounded-full bg-white/15 p-1.5 transition hover:bg-white/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"><AppIcon name="chevronLeft" /></button>
                 <span className="min-w-9 text-center">{visibleHeroIndex + 1} / {featuredCount}</span>

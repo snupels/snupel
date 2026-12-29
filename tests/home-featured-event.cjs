@@ -47,19 +47,19 @@ assert.match(home, /href: `\/events\/detail\/\?id=\$\{featured\.id\}`/);
 assert.match(home, /featuredCount > 1/);
 
 for (const [licenseUrl, imageType, fit] of [
-  ["https://creativecommons.org/licenses/by-sa/4.0/", "photo", "object-cover"],
+  ["https://creativecommons.org/licenses/by-sa/4.0/", "photo", "object-cover object-[center_40%]"],
   ["https://www.kogl.or.kr/info/licenseType3.do", "photo", "object-contain"],
-  ["https://www.kogl.or.kr/info/licenseType1.do", "poster", "object-contain"],
+  ["https://www.kogl.or.kr/info/licenseType1.do", "poster", "object-cover object-[center_24%]"],
 ]) {
   featured = [{
     id: 1, placeName: "강원 행사", representativeImageUrl: "/winter-event.jpg",
     metadata: { imageType, imageAttribution: { licenseUrl } },
   }];
   const slide = renderToStaticMarkup(React.createElement(context.exports.default));
-  assert.doesNotMatch(slide, /data-full-photo|--hero-photo-height|home-hero-background|src="\/gangwon.png"/);
-  assert.match(slide, /data-testid="home-hero-event-image"[^>]*aspect-\[3\/2\]/);
+  assert.doesNotMatch(slide, /data-full-photo|--hero-photo-height|home-hero-event-image|src="\/gangwon.png"/);
+  assert.match(slide, /data-testid="home-hero-background"[^>]*aria-hidden="true"[^>]*absolute inset-0/);
   assert.match(slide, /src="\/winter-event.jpg"/);
-  assert.match(slide, new RegExp(fit));
+  assert.ok(slide.includes(fit), `Expected background framing ${fit}`);
   assert.match(slide, /행사 자세히 보기/);
 }
 featured = [{
@@ -71,8 +71,8 @@ featured = [{
 const officialSlide = renderToStaticMarkup(React.createElement(context.exports.default));
 assert.match(officialSlide, /src="https:\/\/example.com\/taebaek.png"/);
 assert.match(officialSlide, /태백 스노우 트레일런<\/h1>/);
-assert.match(officialSlide, /class="[^"]*object-contain"/);
+assert.ok(officialSlide.includes("object-cover object-[center_24%]"));
 assert.match(officialSlide, /href="https:\/\/snowtrail.kr\/"/);
 assert.doesNotMatch(officialSlide, /src="\/default.jpg"|src="\/gangwon.png"/);
 assert.match(home, /<EventCover/);
-console.log("PASS: the homepage shows the official poster or photo beside the event title and source link.");
+console.log("PASS: the homepage uses official images as hero backgrounds and retains event titles and sources.");
